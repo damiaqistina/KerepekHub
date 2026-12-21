@@ -1,24 +1,47 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 import 'package:kerepekhub/main.dart';
-import 'package:kerepekhub/providers/cart_provider.dart';
-import 'package:kerepekhub/providers/feedback_provider.dart';
+import 'package:kerepekhub/providers/auth_provider.dart';
+import 'package:kerepekhub/repositories/auth_repository.dart';
+import 'package:provider/provider.dart';
+
+class _TestAuthRepository implements AuthRepository {
+  @override
+  Future<void> signUpCustomer({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String password,
+  }) async {}
+
+  @override
+  Future<String> signInAndGetRole({
+    required String email,
+    required String password,
+  }) async => 'customer';
+
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<void> signOut() async {}
+}
 
 void main() {
-  testWidgets('CatalogScreen renders KerepekHub menu items', (
-    WidgetTester tester,
+  testWidgets('App boots to AuthScreen with KerepekHub branding', (
+    tester,
   ) async {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
-          ChangeNotifierProvider(create: (_) => CartProvider()),
-          ChangeNotifierProvider(create: (_) => FeedbackProvider()),
+          ChangeNotifierProvider<AuthProvider>(
+            create: (_) => AuthProvider(repository: _TestAuthRepository()),
+          ),
         ],
         child: const KerepekHubApp(),
       ),
     );
+    await tester.pump();
 
-    expect(find.text('All products'), findsOneWidget);
-    expect(find.text('Crunchy Spicy Cheese'), findsOneWidget);
+    expect(find.text('Login'), findsAtLeastNWidgets(1));
   });
 }

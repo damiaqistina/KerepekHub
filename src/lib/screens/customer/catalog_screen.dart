@@ -121,15 +121,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
           onPressed: () => Navigator.maybePop(context),
         ),
         titleSpacing: 0,
-        // KerepekHub's logo 
+        // KerepekHub's logo
         title: Row(
           children: [
             Image.asset(
-          'assets/images/kerepekhub_logo_font.png',
-          height: 24,
-          fit: BoxFit.contain,
-        ),
-        const SizedBox(width:6),
+              'assets/images/kerepekhub_logo_font.png',
+              height: 24,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(width: 6),
             const Text(
               'Menu',
               style: TextStyle(
@@ -138,7 +138,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 fontSize: 16,
               ),
             ),
-          ]
+          ],
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),

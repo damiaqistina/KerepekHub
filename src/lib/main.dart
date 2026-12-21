@@ -1,21 +1,31 @@
-
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:kerepekhub/screens/owner/authentication.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/feedback_provider.dart';
 import 'providers/order_provider.dart';
+import 'screens/auth/auth_screen.dart';
 import 'screens/customer/catalog_screen.dart';
 import 'screens/customer/feedback_screen.dart';
 import 'screens/customer/order_history_screen.dart';
 import 'screens/owner/payment_verification_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await dotenv.load(fileName: '.env');
+  await Supabase.initialize(
+    url: dotenv.env['SUPABASE_URL'] ?? '',
+    publishableKey: dotenv.env['SUPABASE_ANON_KEY'] ?? '',
+  );
+
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => FeedbackProvider()),
         ChangeNotifierProvider(create: (_) => OrderProvider()),
@@ -39,8 +49,10 @@ class KerepekHubApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xFFF4C430),
         scaffoldBackgroundColor: Colors.white,
       ),
-      home: const CustomerShell(),
-      routes: {"/payments": (context) => const PaymentVerificationScreen()
+      home: const AuthScreen(),
+      routes: {
+        '/home': (context) => const CustomerShell(),
+        '/payments': (context) => const PaymentVerificationScreen(),
       },
     );
   }
@@ -59,11 +71,11 @@ class _CustomerShellState extends State<CustomerShell> {
   @override
   Widget build(BuildContext context) {
     final List<Widget> screens = [
-      const CatalogScreen(), // UI-02
+      const CatalogScreen(),
       OrderHistoryScreen(
         onBackToHomeTap: () => setState(() => _currentIndex = 0),
-      ), // UI-05
-      const FeedbackScreen(), // UI-06
+      ),
+      const FeedbackScreen(),
     ];
 
     return Scaffold(
