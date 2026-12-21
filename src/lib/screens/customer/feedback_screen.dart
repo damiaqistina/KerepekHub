@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../models/feedback_model.dart';
 import '../../providers/feedback_provider.dart';
 
 class FeedbackScreen extends StatefulWidget {
-  final String? initialOrderId; //why String?: bcs initialOrderId is an optional parameters
+  final String?
+  initialOrderId; //why String?: bcs initialOrderId is an optional parameters
   const FeedbackScreen({super.key, this.initialOrderId});
 
   @override
@@ -73,13 +75,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     final reviews = feedbackProvider.reviews;
     final hasEligible = eligibleOrders.isNotEmpty;
 
-    if (hasEligible && (_selectedOrder == null || !eligibleOrders.contains(_selectedOrder))) {
-      if(widget.initialOrderId != null){
+    if (hasEligible &&
+        (_selectedOrder == null || !eligibleOrders.contains(_selectedOrder))) {
+      if (widget.initialOrderId != null) {
         _selectedOrder = eligibleOrders.firstWhere(
-          (o) => o.orderID == widget.initialOrderId, orElse: () => eligibleOrders.first,
+          (o) => o.orderID == widget.initialOrderId,
+          orElse: () => eligibleOrders.first,
         );
-      }
-      else{
+      } else {
         _selectedOrder = eligibleOrders.first;
       }
     }
@@ -110,7 +113,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 ),
               ),
             ),
-            const SizedBox(width:6),
+            const SizedBox(width: 6),
             const Text(
               'Reviews',
               style: TextStyle(
@@ -143,8 +146,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF5F5F5),
                     borderRadius: BorderRadius.circular(6),
@@ -153,8 +158,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.star,
-                          color: Color(0xFFF4C430), size: 16),
+                      const Icon(
+                        Icons.star,
+                        color: Color(0xFFF4C430),
+                        size: 16,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         '${feedbackProvider.averageRating.toStringAsFixed(1)} (${reviews.length})',
@@ -204,11 +212,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       isExpanded: true,
                       decoration: InputDecoration(
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide:
-                              const BorderSide(color: Color(0xFFCCCCCC)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFCCCCCC),
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
@@ -262,7 +273,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   const SizedBox(height: 8),
                   Builder(
                     builder: (context) {
-                      final int charCount = _commentController.text.trim().length;
+                      final int charCount = _commentController.text
+                          .trim()
+                          .length;
                       final bool isOverLimit = charCount > 500;
 
                       return Column(
@@ -275,8 +288,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                             onChanged: (_) => setState(() {}),
                             style: const TextStyle(fontSize: 13.5),
                             decoration: InputDecoration(
-                              hintText:
-                                  'Share your feedback for your order (optional)...',
+                              hintText: 'Share your feedback for your order (optional)...',
                               hintStyle: const TextStyle(
                                 color: Color(0xFF888888),
                                 fontSize: 13,
@@ -302,8 +314,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                               ),
                               disabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(8),
-                                borderSide:
-                                    const BorderSide(color: Color(0xFFEEEEEE)),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFEEEEEE),
+                                ),
                               ),
                             ),
                           ),
@@ -342,7 +355,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                             activeColor: const Color(0xFF222222),
                             onChanged: hasEligible
                                 ? (val) => setState(
-                                    () => _isAnonymous = val ?? false)
+                                    () => _isAnonymous = val ?? false,
+                                  )
                                 : null,
                           ),
                         ),
@@ -376,7 +390,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       ),
                       onPressed: hasEligible && _selectedOrder != null
                           ? () =>
-                              _handleSubmit(feedbackProvider, _selectedOrder!)
+                                _handleSubmit(feedbackProvider, _selectedOrder!)
                           : null,
                       child: const Text(
                         'Submit Feedback',
@@ -430,8 +444,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           ),
                           Row(
                             children: [
-                              const Icon(Icons.star,
-                                  color: Color(0xFFF4C430), size: 16),
+                              const Icon(
+                                Icons.star,
+                                color: Color(0xFFF4C430),
+                                size: 16,
+                              ),
                               const SizedBox(width: 3),
                               Text(
                                 '${rev.rating}/5',

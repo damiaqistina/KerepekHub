@@ -130,7 +130,8 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
 
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => FeedbackScreen(initialOrderId: order.orderId),
+      MaterialPageRoute(
+        builder: (_) => FeedbackScreen(initialOrderId: order.orderId),
       ),
     );
   }
@@ -273,7 +274,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
               },
         ),
         titleSpacing: 0,
-        
+
         //Kerepek hub logo
         title: Row(
           children: [
@@ -516,7 +517,8 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                                             ),
                                           ),
                                         ),
-                                        onPressed: () => _handleLeaveReview(context, order),
+                                        onPressed: () =>
+                                            _handleLeaveReview(context, order),
                                         child: const Text(
                                           'Leave a review',
                                           style: TextStyle(
