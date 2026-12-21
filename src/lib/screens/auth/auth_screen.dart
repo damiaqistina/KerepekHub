@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import '../../providers/auth_provider.dart';
+import '../owner/authentication.dart';
 
-/// Implements `UI-01` customer registration and login flows (`FR-01`, `FR-02`).
+/// Implements UI-01 customer registration and login flows (FR-01, FR-02)
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, this.initialIsRegister = false});
 
@@ -20,6 +20,7 @@ class _AuthScreenState extends State<AuthScreen> {
   static const int _minPasswordLength = 6;
 
   late bool _isRegister;
+
   final GlobalKey<FormState> _loginFormKey = GlobalKey<FormState>();
   final GlobalKey<FormState> _registerFormKey = GlobalKey<FormState>();
 
@@ -51,27 +52,26 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _submitLogin() async {
     if (!_loginFormKey.currentState!.validate()) return;
     final AuthProvider auth = context.read<AuthProvider>();
-
     final String? role = await auth.login(
       email: _emailCtrl.text,
       password: _passwordCtrl.text,
     );
     if (!mounted) return;
-
     if (role == null) {
       _showSnack(auth.errorMessage ?? 'Login failed.');
       return;
     }
 
-    // Route by role so owner and customer flows stay isolated.
-    final String route = role == 'owner' ? '/payments' : '/home';
+    final bool isOwner = role == 'owner';
+    context.read<PaymentProvider>().setOwnerLogin(isOwner);
+
+    final String route = isOwner ? '/owner-home' : '/home';
     Navigator.of(context).pushReplacementNamed(route);
   }
 
   Future<void> _submitRegister() async {
     if (!_registerFormKey.currentState!.validate()) return;
     final AuthProvider auth = context.read<AuthProvider>();
-
     final bool ok = await auth.registerCustomer(
       firstName: _firstNameCtrl.text,
       lastName: _lastNameCtrl.text,
@@ -79,17 +79,13 @@ class _AuthScreenState extends State<AuthScreen> {
       password: _passwordCtrl.text,
     );
     if (!mounted) return;
-
     if (!ok) {
       _showSnack(auth.errorMessage ?? 'Registration failed.');
       return;
     }
-
     _passwordCtrl.clear();
     _confirmPasswordCtrl.clear();
-    _showSnack(
-      'Account created. Please verify your email if prompted, then log in.',
-    );
+    _showSnack('Account created. Please verify your email if prompted, then log in.');
     setState(() => _isRegister = false);
   }
 
@@ -99,11 +95,9 @@ class _AuthScreenState extends State<AuthScreen> {
       _showSnack('Enter your email above first to reset your password.');
       return;
     }
-
     final AuthProvider auth = context.read<AuthProvider>();
     final bool ok = await auth.resetPassword(email);
     if (!mounted) return;
-
     _showSnack(
       ok
           ? 'Password reset email sent to $email.'
@@ -195,7 +189,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   'assets/images/kerepekhub_logo_font.png',
                   height: 28,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Text(
+                  errorBuilder: (_, __, ___) => const Text(
                     'KerepekHub',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                   ),
@@ -204,10 +198,7 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 28,
-                  vertical: 24,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
                 child: _isRegister
                     ? _buildRegisterForm(isSubmitting)
                     : _buildLoginForm(isSubmitting),
@@ -286,7 +277,7 @@ class _AuthScreenState extends State<AuthScreen> {
             controller: _passwordCtrl,
             obscureText: _obscurePassword,
             decoration: _fieldDecoration(
-              hint: '••••••',
+              hint: '......',
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscurePassword
@@ -316,7 +307,7 @@ class _AuthScreenState extends State<AuthScreen> {
             controller: _confirmPasswordCtrl,
             obscureText: _obscureConfirm,
             decoration: _fieldDecoration(
-              hint: '••••••',
+              hint: '......',
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscureConfirm
@@ -376,7 +367,6 @@ class _AuthScreenState extends State<AuthScreen> {
               GestureDetector(
                 onTap: () => _showInfoDialog(
                   'Privacy Policy',
-                  // PDPA 2010: keep personal details out of AI analytics payloads.
                   'Personal contact details are protected under PDPA 2010 and are not shared with AI prompts.',
                 ),
                 child: const Text(

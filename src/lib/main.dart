@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:kerepekhub/screens/owner/authentication.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,8 +9,12 @@ import 'providers/feedback_provider.dart';
 import 'providers/order_provider.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/customer/catalog_screen.dart';
+import 'screens/customer/customer_home_screen.dart';
 import 'screens/customer/feedback_screen.dart';
 import 'screens/customer/order_history_screen.dart';
+import 'screens/owner/ai_analytics_screen.dart';
+import 'screens/owner/authentication.dart';
+import 'screens/owner/owner_home_screen.dart';
 import 'screens/owner/payment_verification_screen.dart';
 
 Future<void> main() async {
@@ -49,58 +52,19 @@ class KerepekHubApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xFFF4C430),
         scaffoldBackgroundColor: Colors.white,
       ),
-      home: const AuthScreen(),
+      initialRoute: '/auth',
       routes: {
-        '/home': (context) => const CustomerShell(),
+        '/auth': (context) => const AuthScreen(),
+        '/home': (context) => const CustomerHomeScreen(),
+        '/owner-home': (context) => const OwnerHomeScreen(),
+        '/menu': (context) => const CatalogScreen(),
+        '/order-history': (context) => const OrderHistoryScreen(),
+        '/reviews': (context) => const FeedbackScreen(),
         '/payments': (context) => const PaymentVerificationScreen(),
+        '/ai-analytics': (context) => const AiAnalyticsScreen(),
       },
-    );
-  }
-}
-
-class CustomerShell extends StatefulWidget {
-  const CustomerShell({super.key});
-
-  @override
-  State<CustomerShell> createState() => _CustomerShellState();
-}
-
-class _CustomerShellState extends State<CustomerShell> {
-  int _currentIndex = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final List<Widget> screens = [
-      const CatalogScreen(),
-      OrderHistoryScreen(
-        onBackToHomeTap: () => setState(() => _currentIndex = 0),
-      ),
-      const FeedbackScreen(),
-    ];
-
-    return Scaffold(
-      body: screens[_currentIndex],
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: Colors.white,
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) => setState(() => _currentIndex = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.storefront_outlined),
-            selectedIcon: Icon(Icons.storefront),
-            label: 'Catalog',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
-            label: 'Orders',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.star_outline),
-            selectedIcon: Icon(Icons.star),
-            label: 'Reviews',
-          ),
-        ],
+      onUnknownRoute: (settings) => MaterialPageRoute(
+        builder: (_) => const AuthScreen(),
       ),
     );
   }
