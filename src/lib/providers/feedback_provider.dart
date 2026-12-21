@@ -68,20 +68,31 @@ class FeedbackProvider extends ChangeNotifier {
         ? 'Great service and delicious kerepek!'
         : comment.trim();
 
+    final now = DateTime.now();
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+
+    final formattedDate = '${now.day.toString().padLeft(2, '0')} ${months[now.month - 1]} ${now.year}';
+    
     _reviews.insert(
       0,
       CustomerReview(
-        id: 'REV-00${_reviews.length + 1}',
+        id: 'REV-${(_reviews.length + 1).toString().padLeft(3, '0')}',
         orderID: order.orderID,
-        custName: isAnonymous? 'Anonymous' : 'Adilla',
+        custName: isAnonymous? 'Anonymous' : order.custName,
         itemsOrdered: order.itemsSummary.join(', '),
         rating: rating,
         comment: cleanComment,
-        date: '14 Nov 2026',
+        date: formattedDate,
       ),
     );
 
-    _orders.removeWhere((o) => o.orderID == order.orderID);
+    final idx = _orders.indexWhere((o) => o.orderID == order.orderID);
+    if (idx != -1){
+      _orders[idx].isReviewed =true;
+    }
     notifyListeners();
   }
 }
