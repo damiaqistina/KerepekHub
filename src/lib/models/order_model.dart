@@ -3,10 +3,19 @@ import 'product.dart';
 class OrderLineItem {
   final Product product;
   final int quantity;
+  final String selectedSize;
+  final double? purchasedUnitPrice;
 
-  const OrderLineItem({required this.product, required this.quantity});
+  const OrderLineItem({
+    required this.product,
+    required this.quantity,
+    this.selectedSize = 'Small',
+    this.purchasedUnitPrice,
+  });
 
-  double get subtotal => product.priceMyr * quantity;
+  double get unitPrice => purchasedUnitPrice ?? product.priceMyr;
+
+  double get subtotal => unitPrice * quantity;
 }
 
 class OrderRecord {
@@ -14,8 +23,10 @@ class OrderRecord {
   final String orderDate;
   final String deliveryMethod;
   final String address;
-  final String orderStatus; // Order taken, Preparing, Delivered, Cancelled
-  final String categoryTab; // Active, Completed, Cancelled (Figure C3 UI-05)
+  final String orderStatus;
+  final double? latitude;
+  final double? longitude;
+  final String categoryTab;
   final List<OrderLineItem> items;
 
   const OrderRecord({
@@ -24,9 +35,12 @@ class OrderRecord {
     required this.deliveryMethod,
     required this.address,
     required this.orderStatus,
+    this.latitude,
+    this.longitude,
     required this.categoryTab,
     required this.items,
   });
 
-  double get total => items.fold(0.0, (sum, item) => sum + item.subtotal);
+  double get total =>
+      items.fold(0.0, (sum, item) => sum + item.subtotal);
 }

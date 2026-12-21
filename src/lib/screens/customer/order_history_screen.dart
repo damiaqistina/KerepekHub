@@ -66,7 +66,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
 
               for (final lineItem in order.items) {
                 for (int i = 0; i < lineItem.quantity; i++) {
-                  final ok = cart.addItem(lineItem.product);
+                  final ok = cart.addItem(lineItem.product, selectedSize: lineItem.selectedSize);
                   if (ok) {
                     addedUnits++;
                   } else if (!unavailableItems.contains(
@@ -452,7 +452,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
-                                              '${lineItem.product.size} · RM${lineItem.product.priceMyr.toStringAsFixed(2)}',
+                                              '${lineItem.selectedSize} · RM${lineItem.unitPrice.toStringAsFixed(2)}',
                                               style: const TextStyle(
                                                 fontSize: 12,
                                                 color: Color(0xFF777777),
