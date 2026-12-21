@@ -10,7 +10,7 @@ class PaymentProvider extends ChangeNotifier {
     _ownerLogin = status;
     notifyListeners();
   }
-  
+
   // Demo already verified (Aisyah)
   PaymentProvider() {
     _payments[0].paymentStatus = "Verified";
@@ -21,15 +21,36 @@ class PaymentProvider extends ChangeNotifier {
   // Sample orders for testing
   final List<Payment> _payments = [
     // Valid image receipt
-    Payment("#CNM-01", "A001", "Siti Aisyah", 20.00, "aisyah_receipt.png", "image", false,
+    Payment(
+      "#CNM-01",
+      "A001",
+      "Siti Aisyah",
+      20.00,
+      "aisyah_receipt.png",
+      "image",
+      false,
     ),
 
     // pdf receipt
-    Payment("#CNM-02", "A002", "Adira Rahima", 10.00, "adira_receipt.pdf", "pdf", true,
+    Payment(
+      "#CNM-02",
+      "A002",
+      "Adira Rahima",
+      10.00,
+      "adira_receipt.pdf",
+      "pdf",
+      true,
     ),
 
     // Corrupted receipt
-    Payment("#CNM-03", "A003", "Nic Co", 25.00, "nicco_receipt.png", "image", true,
+    Payment(
+      "#CNM-03",
+      "A003",
+      "Nic Co",
+      25.00,
+      "nicco_receipt.png",
+      "image",
+      true,
     ),
   ];
 

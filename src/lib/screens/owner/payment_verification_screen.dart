@@ -20,7 +20,8 @@ AppBar _kerepekAppBar(BuildContext context) {
       'assets/images/logo_kerepekhub.png',
       height: 24,
       fit: BoxFit.contain,
-      errorBuilder: (context, error, stackTrace) => const Text("KerepekHub",
+      errorBuilder: (context, error, stackTrace) => const Text(
+        "KerepekHub",
         style: TextStyle(
           color: Color(0xFF222222),
           fontSize: 16,
@@ -43,7 +44,7 @@ class PaymentVerificationScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final paymentProvider = Provider.of<PaymentProvider>(context);
 
-   // Check if Business Owner is logged in
+    // Check if Business Owner is logged in
     if (!paymentProvider.ownerLogin) {
       return Scaffold(
         backgroundColor: Colors.white,
@@ -52,9 +53,14 @@ class PaymentVerificationScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.lock_outline, size: 48, color: Color(0xFF888888)),
+              const Icon(
+                Icons.lock_outline,
+                size: 48,
+                color: Color(0xFF888888),
+              ),
               const SizedBox(height: 16),
-              const Text("Access Denied: Business Owner must be logged in",
+              const Text(
+                "Access Denied: Business Owner must be logged in",
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -76,7 +82,8 @@ class PaymentVerificationScreen extends StatelessWidget {
                   ),
 
                   onPressed: () => paymentProvider.setOwnerLogin(true),
-                  child: const Text("Business Owner",
+                  child: const Text(
+                    "Business Owner",
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -110,11 +117,11 @@ class PaymentVerificationScreen extends StatelessWidget {
           Expanded(
             child: payments.isEmpty
                 ? const Center(
-                    child: Text("No orders found.",
+                    child: Text(
+                      "No orders found.",
                       style: TextStyle(color: Color(0xFF777777), fontSize: 14),
                     ),
                   )
-              
                 : ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                     itemCount: payments.length,
@@ -141,7 +148,7 @@ class PaymentVerificationScreen extends StatelessWidget {
   }
 }
 
-// One payment row in the list 
+// One payment row in the list
 class _PaymentRow extends StatelessWidget {
   final Payment payment;
   final VoidCallback onTap;
@@ -167,7 +174,8 @@ class _PaymentRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("${payment.orderID} • ${payment.customerName}",
+                  Text(
+                    "${payment.orderID} • ${payment.customerName}",
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -178,7 +186,8 @@ class _PaymentRow extends StatelessWidget {
                   ),
 
                   const SizedBox(height: 2),
-                  Text("RM${payment.amount.toStringAsFixed(2)}",
+                  Text(
+                    "RM${payment.amount.toStringAsFixed(2)}",
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -187,7 +196,8 @@ class _PaymentRow extends StatelessWidget {
                   ),
 
                   const SizedBox(height: 2),
-                  Text("Order status: ${payment.orderStatus}",
+                  Text(
+                    "Order status: ${payment.orderStatus}",
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
@@ -222,7 +232,7 @@ class _PaymentRow extends StatelessWidget {
 class _Status extends StatelessWidget {
   final String status;
 
-  const _Status ({required this.status});
+  const _Status({required this.status});
 
   @override
   Widget build(BuildContext context) {
@@ -267,7 +277,10 @@ class OrderReceiptScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final paymentProvider = Provider.of<PaymentProvider>(context, listen: false);
+    final paymentProvider = Provider.of<PaymentProvider>(
+      context,
+      listen: false,
+    );
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -277,7 +290,8 @@ class OrderReceiptScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Verify receipt · ${payment.orderID}",
+            Text(
+              "Verify receipt · ${payment.orderID}",
               style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -297,7 +311,8 @@ class OrderReceiptScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("Customer: ${payment.customerName}",
+                  Text(
+                    "Customer: ${payment.customerName}",
                     style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
@@ -306,7 +321,8 @@ class OrderReceiptScreen extends StatelessWidget {
                   ),
 
                   const SizedBox(height: 4),
-                  Text("Expected total: RM${payment.amount.toStringAsFixed(2)}",
+                  Text(
+                    "Expected total: RM${payment.amount.toStringAsFixed(2)}",
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -315,7 +331,8 @@ class OrderReceiptScreen extends StatelessWidget {
                   ),
 
                   const SizedBox(height: 4),
-                  Text("Payment status: ${payment.paymentStatus}",
+                  Text(
+                    "Payment status: ${payment.paymentStatus}",
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
@@ -323,7 +340,8 @@ class OrderReceiptScreen extends StatelessWidget {
                     ),
                   ),
 
-                  Text("Order status: ${payment.orderStatus}",
+                  Text(
+                    "Order status: ${payment.orderStatus}",
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
@@ -335,7 +353,8 @@ class OrderReceiptScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            const Text("Uploaded payment receipt",
+            const Text(
+              "Uploaded payment receipt",
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
@@ -430,7 +449,8 @@ class OrderReceiptScreen extends StatelessWidget {
           children: [
             Icon(Icons.broken_image, size: 40, color: Color(0xFFE53935)),
             SizedBox(height: 10),
-            Text("Receipt file is corrupted and unreadable.",
+            Text(
+              "Receipt file is corrupted and unreadable.",
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13.5,
@@ -440,7 +460,8 @@ class OrderReceiptScreen extends StatelessWidget {
             ),
 
             SizedBox(height: 4),
-            Text("Reject this payment and ask the customer to upload a valid file.",
+            Text(
+              "Reject this payment and ask the customer to upload a valid file.",
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11.5, color: Color(0xFF555555)),
             ),
@@ -480,7 +501,8 @@ class OrderReceiptScreen extends StatelessWidget {
             ),
 
             const SizedBox(height: 4),
-            const Text("PDF document ready for review",
+            const Text(
+              "PDF document ready for review",
               style: TextStyle(fontSize: 11.5, color: Color(0xFF555555)),
             ),
           ],
@@ -488,7 +510,7 @@ class OrderReceiptScreen extends StatelessWidget {
       );
     }
 
-    // Display image receipt 
+    // Display image receipt
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: Container(
@@ -505,9 +527,14 @@ class OrderReceiptScreen extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.error_outline, size: 40, color: Color(0xFFE53935)),
+                    Icon(
+                      Icons.error_outline,
+                      size: 40,
+                      color: Color(0xFFE53935),
+                    ),
                     SizedBox(height: 8),
-                    Text("Receipt file is corrupted and unreadable.",
+                    Text(
+                      "Receipt file is corrupted and unreadable.",
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13.5,
@@ -530,7 +557,7 @@ class OrderReceiptScreen extends StatelessWidget {
     final TextEditingController reasonController = TextEditingController();
     String? selectedPreset = "Amount does not match order total";
 
-      final enabledBorder = OutlineInputBorder(
+    final enabledBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
       borderSide: const BorderSide(color: Color(0xFFCCCCCC)),
     );
@@ -562,7 +589,8 @@ class OrderReceiptScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text("Select or enter a reason for rejection:",
+                  const Text(
+                    "Select or enter a reason for rejection:",
                     style: TextStyle(fontSize: 13, color: Color(0xFF555555)),
                   ),
 
@@ -585,10 +613,10 @@ class OrderReceiptScreen extends StatelessWidget {
                         value: "Receipt file is unclear",
                         child: Text("Receipt file is unclear"),
                       ),
-                      
+
                       DropdownMenuItem(
                         value: "Incorrect recipient details",
-                        child: Text("Incorrect recipient details")
+                        child: Text("Incorrect recipient details"),
                       ),
 
                       DropdownMenuItem(
@@ -654,14 +682,15 @@ class OrderReceiptScreen extends StatelessWidget {
                     // Payment Status (Reject payment, hold order, notify customer)
                     paymentProvider.rejectPayment(payment.orderID, finalReason);
 
-                    Navigator.pop(ctx); 
+                    Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text("Payment rejected.")),
                     );
                     Navigator.pop(context); // Return to list
                   },
 
-                  child: const Text("Confirms reject",
+                  child: const Text(
+                    "Confirms reject",
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),

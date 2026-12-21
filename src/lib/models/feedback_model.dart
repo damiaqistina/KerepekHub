@@ -1,4 +1,4 @@
-class DeliveredOrder{
+class DeliveredOrder {
   final String orderID;
   final String custName;
   final List<String> itemsSummary;
@@ -15,13 +15,13 @@ class DeliveredOrder{
     this.isReviewed = false,
   });
 
-  factory DeliveredOrder.fromMap(Map<String, dynamic> map){
+  factory DeliveredOrder.fromMap(Map<String, dynamic> map) {
     return DeliveredOrder(
       orderID: map['order_id'].toString(),
-      custName: map['customer_name']??'Customer',
-      itemsSummary: List<String>.from(map['items_summary']?? []),
+      custName: map['customer_name'] ?? 'Customer',
+      itemsSummary: List<String>.from(map['items_summary'] ?? []),
       totalMyr: (map['total_myr'] as num).toDouble(),
-      date: map['date']?? '',
+      date: map['date'] ?? '',
       isReviewed: map['is_reviewed'] ?? false,
     );
   }
