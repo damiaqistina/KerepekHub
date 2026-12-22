@@ -7,6 +7,9 @@ import 'cart/cart_screen.dart';
 import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../models/product.dart';
+
 class CatalogScreen extends StatefulWidget {
   final VoidCallback? onViewCartTap;
   final bool isOwner;
@@ -26,54 +29,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String _searchQuery = '';
   bool _sortAscending = true;
 
-  // Mock data for M2 demo using Serooja's snack images
-  final List<Product> _allProducts = const [
-    Product(
-      id: '1',
-      name: 'Crunchy Spicy Cheese',
-      flavour: 'Spicy Cheese',
-      size: 'Packet',
-      priceMyr: 9.00,
-      stockCount: 20,
-      imageUrl: 'assets/images/spicy_cheese.png',
-    ),
-    Product(
-      id: '2',
-      name: 'Crunchy Nestum Milk',
-      flavour: 'Nestum Milk',
-      size: 'Packet',
-      priceMyr: 9.00,
-      stockCount: 15,
-      imageUrl: 'assets/images/nestum_milk.png',
-    ),
-    Product(
-      id: '3',
-      name: 'Seaweed Original',
-      flavour: 'Original Seaweed',
-      size: 'Packet',
-      priceMyr: 9.00,
-      stockCount: 18,
-      imageUrl: 'assets/images/seaweed_original.png',
-    ),
-    Product(
-      id: '4',
-      name: 'Seaweed Spicy Cheese',
-      flavour: 'Spicy Cheese Seaweed',
-      size: 'Packet',
-      priceMyr: 9.50,
-      stockCount: 5,
-      imageUrl: 'assets/images/seaweed_spicy.png',
-    ),
-    Product(
-      id: '5',
-      name: 'Popia Simpul',
-      flavour: 'Traditional Serunding',
-      size: 'Bottle',
-      priceMyr: 10.00,
-      stockCount: 0, // Out of stock item
-      imageUrl: 'assets/images/popia_simpul.png',
-    ),
-  ];
+  List<Product> _allProducts = [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
   // Filter snacks by search keyword and sort by price
   List<Product> get _filteredProducts {
@@ -93,6 +51,37 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
     return filtered;
   }
+
+  @override
+void initState() {
+  super.initState();
+  _fetchProducts();
+}
+
+Future<void> _fetchProducts() async {
+  try {
+    final response = await Supabase.instance.client
+        .from('products')
+        .select()
+        .order('name');
+
+    if (!mounted) return;
+
+    setState(() {
+      _allProducts = response
+          .map((item) => Product.fromMap(item))
+          .toList();
+      _isLoading = false;
+    });
+  } catch (error) {
+    if (!mounted) return;
+
+    setState(() {
+      _errorMessage = error.toString();
+      _isLoading = false;
+    });
+  }
+}
 
   // Add item to cart and block if user tries to exceed available stock
   void _handleAdd(CartProvider cart, Product product) {
@@ -160,9 +149,53 @@ class _CatalogScreenState extends State<CatalogScreen> {
           child: Container(color: const Color(0xFFEEEEEE), height: 1),
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      body: _isLoading
+    ? const Center(
+        child: CircularProgressIndicator(),
+      )
+    : _errorMessage != null
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.error_outline,
+                    color: Colors.red,
+                    size: 40,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Failed to load products.',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _errorMessage!,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        _isLoading = true;
+                        _errorMessage = null;
+                      });
+                      _fetchProducts();
+                    },
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
             child: Column(
