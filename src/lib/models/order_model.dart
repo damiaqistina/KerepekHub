@@ -14,16 +14,20 @@ class OrderLineItem {
   });
 
   double get unitPrice => purchasedUnitPrice ?? product.priceMyr;
-
   double get subtotal => unitPrice * quantity;
 }
 
 class OrderRecord {
   final String orderId;
+  final String customerName;
+  final String phoneNumber;
   final String orderDate;
+  final String scheduledDate;
   final String deliveryMethod;
   final String address;
+  final String deliveryArea;
   final String orderStatus;
+  final bool isPaymentVerified;
   final double? latitude;
   final double? longitude;
   final String categoryTab;
@@ -31,16 +35,20 @@ class OrderRecord {
 
   const OrderRecord({
     required this.orderId,
+    this.customerName = 'Customer',
+    this.phoneNumber = '',
     required this.orderDate,
+    this.scheduledDate = '',
     required this.deliveryMethod,
     required this.address,
+    this.deliveryArea = 'General',
     required this.orderStatus,
+    this.isPaymentVerified = false,
     this.latitude,
     this.longitude,
     required this.categoryTab,
     required this.items,
   });
 
-  double get total =>
-      items.fold(0.0, (sum, item) => sum + item.subtotal);
+  double get total => items.fold(0.0, (sum, item) => sum + item.subtotal);
 }
