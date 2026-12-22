@@ -11,6 +11,7 @@ class _FakeAuthRepository implements AuthRepository {
     required String firstName,
     required String lastName,
     required String email,
+    required String phone,
     required String password,
   }) async {}
 
@@ -44,9 +45,18 @@ void main() {
       find.byType(TextFormField).at(2),
       'damia@example.com',
     );
-    await tester.enterText(find.byType(TextFormField).at(3), '12345');
+    await tester.enterText(find.byType(TextFormField).at(3), '012-3456789');
     await tester.enterText(find.byType(TextFormField).at(4), '12345');
-    await tester.tap(find.text('Create Account'));
+    await tester.enterText(find.byType(TextFormField).at(5), '12345');
+
+    final Finder createAccount = find.text('Create Account');
+    await tester.scrollUntilVisible(
+      createAccount,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(createAccount);
     await tester.pump();
 
     expect(

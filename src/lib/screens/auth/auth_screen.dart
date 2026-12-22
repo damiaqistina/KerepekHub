@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../providers/auth_provider.dart';
 import '../owner/authentication.dart';
 
@@ -27,6 +28,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final TextEditingController _firstNameCtrl = TextEditingController();
   final TextEditingController _lastNameCtrl = TextEditingController();
   final TextEditingController _emailCtrl = TextEditingController();
+  final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _passwordCtrl = TextEditingController();
   final TextEditingController _confirmPasswordCtrl = TextEditingController();
 
@@ -44,6 +46,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _firstNameCtrl.dispose();
     _lastNameCtrl.dispose();
     _emailCtrl.dispose();
+    _phoneCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmPasswordCtrl.dispose();
     super.dispose();
@@ -53,7 +56,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!_loginFormKey.currentState!.validate()) return;
     final AuthProvider auth = context.read<AuthProvider>();
     final String? role = await auth.login(
-      email: _emailCtrl.text,
+      email: _emailCtrl.text.trim(),
       password: _passwordCtrl.text,
     );
     if (!mounted) return;
@@ -73,9 +76,10 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!_registerFormKey.currentState!.validate()) return;
     final AuthProvider auth = context.read<AuthProvider>();
     final bool ok = await auth.registerCustomer(
-      firstName: _firstNameCtrl.text,
-      lastName: _lastNameCtrl.text,
-      email: _emailCtrl.text,
+      firstName: _firstNameCtrl.text.trim(),
+      lastName: _lastNameCtrl.text.trim(),
+      email: _emailCtrl.text.trim(),
+      phone: _phoneCtrl.text.trim(),
       password: _passwordCtrl.text,
     );
     if (!mounted) return;
@@ -83,9 +87,12 @@ class _AuthScreenState extends State<AuthScreen> {
       _showSnack(auth.errorMessage ?? 'Registration failed.');
       return;
     }
+    _phoneCtrl.clear();
     _passwordCtrl.clear();
     _confirmPasswordCtrl.clear();
-    _showSnack('Account created. Please verify your email if prompted, then log in.');
+    _showSnack(
+      'Account created. Please verify your email if prompted, then log in.',
+    );
     setState(() => _isRegister = false);
   }
 
@@ -198,7 +205,10 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 24,
+                ),
                 child: _isRegister
                     ? _buildRegisterForm(isSubmitting)
                     : _buildLoginForm(isSubmitting),
@@ -267,6 +277,22 @@ class _AuthScreenState extends State<AuthScreen> {
               if (value.isEmpty) return 'Email is required';
               if (!value.contains('@') || !value.contains('.')) {
                 return 'Enter a valid email';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          _fieldLabel('Phone Number'),
+          TextFormField(
+            controller: _phoneCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: _fieldDecoration(hint: '012-3456789'),
+            validator: (String? v) {
+              final String raw = v?.trim() ?? '';
+              if (raw.isEmpty) return 'Phone number is required';
+              final String digits = raw.replaceAll(RegExp(r'\D'), '');
+              if (digits.length < 9 || digits.length > 13) {
+                return 'Enter a valid phone number';
               }
               return null;
             },
