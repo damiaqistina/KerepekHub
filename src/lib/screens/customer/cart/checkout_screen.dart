@@ -118,7 +118,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         );
     context.read<NotificationProvider>().addNotification(
           title: 'Order Placed',
-          message: 'Your order $orderId has been submitted and is awaiting verification.',
+          message:
+              'Your order $orderId has been submitted and is awaiting verification.',
           targetRole: 'customer',
           orderId: orderId,
         );
@@ -168,7 +169,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ),
       child: RadioListTile<String>(
         value: value,
-        groupValue: _deliveryMethod,
         activeColor: Colors.black,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8),
         title: Text(
@@ -176,10 +176,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
         subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
-        onChanged: (value) {
-          if (value == null) return;
-          setState(() => _deliveryMethod = value);
-        },
       ),
     );
   }
@@ -204,7 +200,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   children: [
                     const Text(
                       'Customer Information',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      style:
+                          TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -230,19 +227,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     const SizedBox(height: 28),
                     const Text(
                       'Choose delivery method:',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
-                    _deliveryOption(
-                      value: 'Self-collection',
-                      title: 'Self-collection (Free)',
-                      subtitle:
-                          'Collection point: $_collectionAddress\nOpen today: 9:00 AM - 6:00 PM',
-                    ),
-                    _deliveryOption(
-                      value: 'Delivery',
-                      title: 'Delivery (RM4.00)',
-                      subtitle: 'Delivered to your doorstep.',
+                    RadioGroup<String>(
+                      groupValue: _deliveryMethod,
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _deliveryMethod = value);
+                      },
+                      child: Column(
+                        children: [
+                          _deliveryOption(
+                            value: 'Self-collection',
+                            title: 'Self-collection (Free)',
+                            subtitle:
+                                'Collection point: $_collectionAddress\nOpen today: 9:00 AM - 6:00 PM',
+                          ),
+                          _deliveryOption(
+                            value: 'Delivery',
+                            title: 'Delivery (RM4.00)',
+                            subtitle: 'Delivered to your doorstep.',
+                          ),
+                        ],
+                      ),
                     ),
                     if (isDelivery) ...[
                       const SizedBox(height: 8),
@@ -288,7 +297,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     const SizedBox(height: 28),
                     const Text(
                       'Order Summary',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      style:
+                          TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
                     ...cart.items.values.map(
@@ -328,11 +338,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       children: [
                         const Text(
                           'Total',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                         Text(
                           'RM ${total.toStringAsFixed(2)}',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),

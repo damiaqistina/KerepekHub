@@ -189,7 +189,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   'assets/images/kerepekhub_logo_font.png',
                   height: 28,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Text(
+                  errorBuilder: (_, _, _) => const Text(
                     'KerepekHub',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
                   ),

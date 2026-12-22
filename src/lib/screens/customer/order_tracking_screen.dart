@@ -153,7 +153,7 @@ class OrderTrackingScreen extends StatelessWidget {
             bottom: 12,
             child: Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Colors.white.withOpacity(.95), borderRadius: BorderRadius.circular(6)),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .95), borderRadius: BorderRadius.circular(6)),
               child: const Text('Map location will appear once destination coordinates are available.', style: TextStyle(fontSize: 11, color: _muted), textAlign: TextAlign.center),
             ),
           ),
