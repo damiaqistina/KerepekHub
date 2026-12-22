@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/feedback_provider.dart';
@@ -20,6 +21,7 @@ import 'screens/owner/authentication.dart';
 import 'screens/owner/owner_home_screen.dart';
 import 'screens/owner/order_processing_screen.dart';
 import 'screens/owner/payment_verification_screen.dart';
+import 'screens/owner/customer_list_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -68,6 +70,7 @@ class KerepekHubApp extends StatelessWidget {
         '/reviews': (context) => const FeedbackScreen(),
         '/payments': (context) => const PaymentVerificationScreen(),
         '/ai-analytics': (context) => const AiAnalyticsScreen(),
+        '/owner-customers': (context) => const CustomerListScreen(),
       },
       onUnknownRoute: (settings) =>
           MaterialPageRoute(builder: (_) => const AuthScreen()),
