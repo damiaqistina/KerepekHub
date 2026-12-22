@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'product_detail_screen.dart';
+import 'cart/cart_screen.dart';
+
 import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
 
@@ -102,6 +105,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ),
       );
     }
+  }
+
+  void _openProductDetail(Product product) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDetailScreen(
+          product: product,
+          isOwner: widget.isOwner,
+        ),
+      ),
+    );
   }
 
   @override
@@ -239,11 +254,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 : GridView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                     gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
+                        SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
                           crossAxisSpacing: 14,
                           mainAxisSpacing: 18,
-                          childAspectRatio: 0.66,
+                          childAspectRatio: widget.isOwner ? 0.80 : 0.66,
                         ),
                     itemCount: products.length,
                     itemBuilder: (context, index) {
@@ -252,10 +267,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
                       return _ProductCard(
                         product: product,
-                        isOwner: widget.isOwner,
                         quantityInCart: qtyInCart,
+                        isOwner: widget.isOwner,
                         onAdd: () => _handleAdd(cart, product),
                         onRemove: () => cart.removeOneItem(product.id),
+                        onProductTap: () => _openProductDetail(product),
                       );
                     },
                   ),
@@ -264,7 +280,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       ),
 
       // Bottom view cart bar (only shows for customers when cart is not empty)
-      bottomNavigationBar: !widget.isOwner && cart.totalItemCount > 0
+      bottomNavigationBar: (!widget.isOwner && cart.totalItemCount > 0)
           ? Container(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               decoration: const BoxDecoration(
@@ -284,15 +300,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   ),
                   onPressed:
                       widget.onViewCartTap ??
-                      () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Opening Cart (${cart.totalItemCount} items · RM${cart.totalAmount.toStringAsFixed(2)})',
-                            ),
+                      () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => CartScreen(
+                            onBackToCatalog: () {
+                              Navigator.pop(context);
+                            },
                           ),
-                        );
-                      },
+                        ),
+                      ),
                   child: Text(
                     'View cart · ${cart.totalItemCount} ${cart.totalItemCount == 1 ? 'item' : 'items'} · RM${cart.totalAmount.toStringAsFixed(2)}',
                     style: const TextStyle(
@@ -354,17 +371,19 @@ class _SortChip extends StatelessWidget {
 // Individual product card inside the grid
 class _ProductCard extends StatelessWidget {
   final Product product;
-  final bool isOwner;
   final int quantityInCart;
+  final bool isOwner;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
+  final VoidCallback onProductTap;
 
   const _ProductCard({
     required this.product,
-    required this.isOwner,
     required this.quantityInCart,
+    this.isOwner = false,
     required this.onAdd,
     required this.onRemove,
+    required this.onProductTap,
   });
 
   @override
@@ -372,192 +391,193 @@ class _ProductCard extends StatelessWidget {
     final bool isOutOfStock = product.stockCount == 0;
     final bool isLowStock = product.stockCount > 0 && product.stockCount <= 5;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Snack thumbnail (faded slightly if out of stock)
-        AspectRatio(
-          aspectRatio: 1.2,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: Opacity(
-              opacity: isOutOfStock ? 0.55 : 1.0,
-              child: product.imageUrl.startsWith('http')
-                  ? Image.network(
-                      product.imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: const Color(0xFFF5F5F5),
-                        child: const Icon(
-                          Icons.fastfood,
-                          color: Colors.grey,
-                          size: 36,
+    return InkWell(
+      onTap: onProductTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Snack thumbnail (faded slightly if out of stock)
+          AspectRatio(
+            aspectRatio: 1.2,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Opacity(
+                opacity: isOutOfStock ? 0.55 : 1.0,
+                child: product.imageUrl.startsWith('http')
+                    ? Image.network(
+                        product.imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: const Color(0xFFF5F5F5),
+                          child: const Icon(
+                            Icons.fastfood,
+                            color: Colors.grey,
+                            size: 36,
+                          ),
+                        ),
+                      )
+                    : Image.asset(
+                        product.imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: const Color(0xFFF5F5F5),
+                          child: const Icon(
+                            Icons.fastfood,
+                            color: Colors.grey,
+                            size: 36,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // Snack name
+          Text(
+            product.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: isOutOfStock
+                  ? const Color(0xFF888888)
+                  : const Color(0xFF222222),
+            ),
+          ),
+          const SizedBox(height: 2),
+
+          // Price tag
+          Text(
+            'RM${product.priceMyr.toStringAsFixed(2)}',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isOutOfStock
+                  ? const Color(0xFF888888)
+                  : const Color(0xFF222222),
+            ),
+          ),
+          const SizedBox(height: 2),
+
+          // Stock status label (hidden when unavailable for customers)
+          if (!isOutOfStock)
+            Text(
+              isLowStock ? '${product.stockCount} left in stock' : 'In Stock',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: isLowStock
+                    ? const Color(0xFFE53935)
+                    : const Color(0xFF2E9E5B),
+              ),
+            )
+          else if (isOwner)
+            const Text(
+              'Out of stock',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF888888),
+              ),
+            )
+          else
+            const SizedBox(height: 15),
+
+          // Bottom button (hidden for Owner view-only mode)
+          if (!isOwner) ...[
+            const Spacer(),
+            SizedBox(
+              width: double.infinity,
+              height: 38,
+              child: isOutOfStock
+                  ? OutlinedButton(
+                      onPressed: null,
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFCCCCCC)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      child: const Text(
+                        'Unavailable',
+                        style: TextStyle(
+                          color: Color(0xFF888888),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     )
-                  : Image.asset(
-                      product.imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: const Color(0xFFF5F5F5),
-                        child: const Icon(
-                          Icons.fastfood,
-                          color: Colors.grey,
-                          size: 36,
-                        ),
-                      ),
-                    ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-
-        // Snack name
-        Text(
-          product.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-            color: isOutOfStock
-                ? const Color(0xFF888888)
-                : const Color(0xFF222222),
-          ),
-        ),
-        const SizedBox(height: 2),
-
-        // Price tag
-        Text(
-          'RM${product.priceMyr.toStringAsFixed(2)}',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: isOutOfStock
-                ? const Color(0xFF888888)
-                : const Color(0xFF222222),
-          ),
-        ),
-        const SizedBox(height: 2),
-
-        // Stock status label (hidden when unavailable for customers; shown for owner)
-        if (!isOutOfStock)
-          Text(
-            isLowStock ? '${product.stockCount} left in stock' : 'In Stock',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              color: isLowStock
-                  ? const Color(0xFFE53935)
-                  : const Color(0xFF2E9E5B),
-            ),
-          )
-        else if (isOwner)
-          const Text(
-            'Out of stock',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFFE53935),
-            ),
-          )
-        else
-          const SizedBox(height: 15),
-        const Spacer(),
-
-        // Owner sees read-only status (ready for future Stock Management button)
-        if (isOwner)
-          const SizedBox.shrink()
-        // Customer sees Unavailable, Add to cart, or quantity stepper (- 1 +)
-        else
-          SizedBox(
-            width: double.infinity,
-            height: 38,
-            child: isOutOfStock
-                ? OutlinedButton(
-                    onPressed: null,
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFFCCCCCC)),
-                      shape: RoundedRectangleBorder(
+                  : quantityInCart > 0
+                  ? Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: const Color(0xFF555555)),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                    ),
-                    child: const Text(
-                      'Unavailable',
-                      style: TextStyle(
-                        color: Color(0xFF888888),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  )
-                : quantityInCart > 0
-                ? Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0xFF555555)),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        InkWell(
-                          onTap: onRemove,
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          InkWell(
+                            onTap: onRemove,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              child: Icon(
+                                Icons.remove,
+                                size: 16,
+                                color: Color(0xFF222222),
+                              ),
                             ),
-                            child: Icon(
-                              Icons.remove,
-                              size: 16,
+                          ),
+                          Text(
+                            '$quantityInCart',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                               color: Color(0xFF222222),
                             ),
                           ),
-                        ),
-                        Text(
-                          '$quantityInCart',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF222222),
-                          ),
-                        ),
-                        InkWell(
-                          onTap: onAdd,
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            child: Icon(
-                              Icons.add,
-                              size: 16,
-                              color: Color(0xFF222222),
+                          InkWell(
+                            onTap: onAdd,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              child: Icon(
+                                Icons.add,
+                                size: 16,
+                                color: Color(0xFF222222),
+                              ),
                             ),
                           ),
+                        ],
+                      ),
+                    )
+                  : OutlinedButton(
+                      onPressed: onAdd,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF222222),
+                        side: const BorderSide(color: Color(0xFF555555)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
                         ),
-                      ],
-                    ),
-                  )
-                : OutlinedButton(
-                    onPressed: onAdd,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF222222),
-                      side: const BorderSide(color: Color(0xFF555555)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        '+ Add to cart',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    child: const Text(
-                      '+ Add to cart',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-          ),
-      ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
