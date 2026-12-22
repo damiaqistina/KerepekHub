@@ -221,7 +221,7 @@ class _OrderProcessingScreenState extends State<OrderProcessingScreen>
                   SizedBox(
                     width: 190,
                     child: DropdownButtonFormField<String>(
-                      value: selectedValue,
+                      initialValue: selectedValue,
                       isDense: true,
                       decoration: InputDecoration(
                         contentPadding:
@@ -309,7 +309,7 @@ class _OrderProcessingScreenState extends State<OrderProcessingScreen>
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: notifs.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final n = notifs[index];
         return InkWell(

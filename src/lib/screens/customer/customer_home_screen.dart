@@ -64,7 +64,7 @@ class CustomerHomeScreen extends StatelessWidget {
           'assets/images/kerepekhub_logo_font.png',
           height: 26,
           fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const Text(
+          errorBuilder: (_, _, _) => const Text(
             'KerepekHub',
             style: TextStyle(
               color: Color(0xFF222222),
@@ -187,7 +187,7 @@ class _BannerRowTile extends StatelessWidget {
             Image.asset(
               imageAsset,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
             Container(color: overlayColor),
             Align(

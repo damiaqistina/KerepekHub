@@ -325,7 +325,7 @@ class _OwnerBannerTile extends StatelessWidget {
             Image.asset(
               imageAsset,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
             Container(color: overlayColor),
             Align(

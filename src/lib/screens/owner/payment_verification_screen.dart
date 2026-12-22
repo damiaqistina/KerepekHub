@@ -596,7 +596,7 @@ class OrderReceiptScreen extends StatelessWidget {
 
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: selectedPreset,
+                    initialValue: selectedPreset,
                     isExpanded: true,
                     decoration: InputDecoration(
                       enabledBorder: enabledBorder,
