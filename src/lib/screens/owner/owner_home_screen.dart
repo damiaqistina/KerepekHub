@@ -9,6 +9,7 @@ import 'ai_analytics_screen.dart';
 import 'authentication.dart';
 import 'order_processing_screen.dart';
 import 'payment_verification_screen.dart';
+import 'customer_list_screen.dart';
 
 class OwnerHomeScreen extends StatefulWidget {
   const OwnerHomeScreen({super.key});
@@ -268,10 +269,24 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: _OwnerBannerTile(
+                        label: 'CUSTOMERS',
+                        imageAsset: 'assets/images/nestum_milk.png',
+                        overlayColor: const Color.fromARGB(153, 163, 48, 67),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const CustomerListScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
+            ),      
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Text(
