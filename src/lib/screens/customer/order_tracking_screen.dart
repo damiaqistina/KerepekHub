@@ -63,14 +63,14 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
       return _currentStage == 0
           ? 'Your order is being prepared'
           : _currentStage == 1
-              ? 'Ready for collection'
-              : 'Order collected';
+          ? 'Ready for collection'
+          : 'Order collected';
     }
     return _currentStage == 0
         ? 'Your order is being prepared'
         : _currentStage == 1
-            ? 'Your order is on its way'
-            : 'Order delivered';
+        ? 'Your order is on its way'
+        : 'Order delivered';
   }
 
   String get _statusDescription {
@@ -78,14 +78,14 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
       return _currentStage == 1
           ? 'Please collect your order before 6:00 PM.'
           : _currentStage == 2
-              ? 'Your order has been collected.'
-              : 'We are preparing your snacks.';
+          ? 'Your order has been collected.'
+          : 'We are preparing your snacks.';
     }
     return _currentStage == 1
         ? 'Your order is on its way to your address.'
         : _currentStage == 2
-            ? 'Your order has been delivered.'
-            : 'We are preparing your snacks.';
+        ? 'Your order has been delivered.'
+        : 'We are preparing your snacks.';
   }
 
   @override
@@ -103,11 +103,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
       '/route/v1/driving/'
           '${_sellerLocation.longitude},${_sellerLocation.latitude};'
           '${destination.longitude},${destination.latitude}',
-      {
-        'overview': 'full',
-        'geometries': 'geojson',
-        'steps': 'false',
-      },
+      {'overview': 'full', 'geometries': 'geojson', 'steps': 'false'},
     );
 
     try {
@@ -130,10 +126,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
 
       final points = coordinates.map((coordinate) {
         final pair = coordinate as List<dynamic>;
-        return LatLng(
-          (pair[1] as num).toDouble(),
-          (pair[0] as num).toDouble(),
-        );
+        return LatLng((pair[1] as num).toDouble(), (pair[0] as num).toDouble());
       }).toList();
 
       return _RouteResult(
@@ -192,7 +185,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             const SizedBox(height: 12),
             _statusBanner(),
             const SizedBox(height: 14),
-            _mapSection(),
+            _mapSection(_customerLocation),
             const SizedBox(height: 18),
             _progressTimeline(),
             const SizedBox(height: 18),
@@ -206,68 +199,46 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   }
 
   Widget _statusBanner() => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF5F5F5),
-          border: Border.all(color: _line),
-          borderRadius: BorderRadius.circular(8),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF5F5F5),
+      border: Border.all(color: _line),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _headline,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: _ink,
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _headline,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: _ink,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              _statusDescription,
-              style: const TextStyle(fontSize: 12, color: _ink),
-            ),
-            const SizedBox(height: 5),
-            const Text(
-              'Seller location: Plaza Merdeka Shopping Centre',
-              style: TextStyle(fontSize: 10, color: _muted),
-            ),
-          ],
+        const SizedBox(height: 5),
+        Text(
+          _statusDescription,
+          style: const TextStyle(fontSize: 12, color: _ink),
         ),
-      );
+        const SizedBox(height: 5),
+        const Text(
+          'Seller location: Plaza Merdeka Shopping Centre',
+          style: TextStyle(fontSize: 10, color: _muted),
+        ),
+      ],
+    ),
+  );
 
   Widget _mapSection(LatLng? destination) {
     if (destination == null) {
-      return Container(
-        height: 178,
-        decoration: BoxDecoration(
-          color: const Color(0xFFF0F1F0),
-          border: Border.all(color: _line),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Stack(children: [
-          const Center(child: Icon(Icons.map_outlined, size: 48, color: Color(0xFF9A9A9A))),
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 12,
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .95), borderRadius: BorderRadius.circular(6)),
-              child: const Text('Map location will appear once destination coordinates are available.', style: TextStyle(fontSize: 11, color: _muted), textAlign: TextAlign.center),
-            ),
-          ),
-        ]),
-      );
-    }
-
-    if (customer == null) {
       return _buildMap(
         destination: null,
         route: null,
-        extraInfo:
-            'Customer delivery coordinates are missing. Please select a map location during checkout.',
+        extraInfo: _isCollection
+            ? 'Your order is available for collection at Plaza Merdeka.'
+            : 'Customer delivery coordinates are missing. '
+                  'Please select a map location during checkout.',
       );
     }
 
@@ -281,14 +252,16 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildMap(
-              destination: customer,
+              destination: destination,
               route: route,
               extraInfo: loading
                   ? 'Calculating driving route...'
                   : route == null
-                      ? 'Route unavailable. Both locations are shown on the map.'
-                      : 'Driving distance: ${route.distanceKm.toStringAsFixed(1)} km · '
-                          'Estimated time: ${route.durationMinutes.round()} min',
+                  ? 'Route unavailable. Both locations are shown on the map.'
+                  : 'Driving distance: '
+                        '${route.distanceKm.toStringAsFixed(1)} km · '
+                        'Estimated time: '
+                        '${route.durationMinutes.round()} min',
             ),
             if (snapshot.hasError || (!loading && route == null))
               Align(
@@ -376,8 +349,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
               ),
               children: [
                 TileLayer(
-                  urlTemplate:
-                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.kerepekhub.app',
                 ),
                 if (route != null && route.points.length > 1)
@@ -396,165 +368,155 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          extraInfo,
-          style: const TextStyle(fontSize: 11, color: _muted),
-        ),
+        Text(extraInfo, style: const TextStyle(fontSize: 11, color: _muted)),
       ],
     );
   }
 
   Widget _progressTimeline() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: List.generate(_stages.length, (index) {
+      final complete = index < _currentStage;
+      final current = index == _currentStage;
+      final active = complete || current;
+      return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: List.generate(_stages.length, (index) {
-          final complete = index < _currentStage;
-          final current = index == _currentStage;
-          final active = complete || current;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 28,
-                child: Column(
-                  children: [
-                    Container(
-                      width: 17,
-                      height: 17,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: complete ? _ink : Colors.white,
-                        border: Border.all(
-                          color: active ? _ink : const Color(0xFFCCCCCC),
-                          width: current ? 3 : 1,
+        children: [
+          SizedBox(
+            width: 28,
+            child: Column(
+              children: [
+                Container(
+                  width: 17,
+                  height: 17,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: complete ? _ink : Colors.white,
+                    border: Border.all(
+                      color: active ? _ink : const Color(0xFFCCCCCC),
+                      width: current ? 3 : 1,
+                    ),
+                  ),
+                  child: complete
+                      ? const Icon(Icons.check, size: 10, color: Colors.white)
+                      : null,
+                ),
+                if (index != _stages.length - 1)
+                  Container(
+                    width: 1.5,
+                    height: 42,
+                    color: complete ? _ink : _line,
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 1, bottom: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        _stages[index],
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: current
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: _ink,
                         ),
                       ),
-                      child: complete
-                          ? const Icon(Icons.check,
-                              size: 10, color: Colors.white)
-                          : null,
-                    ),
-                    if (index != _stages.length - 1)
-                      Container(
-                        width: 1.5,
-                        height: 42,
-                        color: complete ? _ink : _line,
-                      ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 1, bottom: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            _stages[index],
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: current
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: _ink,
-                            ),
+                      if (current) ...[
+                        const SizedBox(width: 7),
+                        const Text(
+                          '• CURRENT',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: _muted,
                           ),
-                          if (current) ...[
-                            const SizedBox(width: 7),
-                            const Text(
-                              '• CURRENT',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                color: _muted,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        complete
-                            ? 'Completed'
-                            : current
-                                ? 'In progress'
-                                : 'Waiting',
-                        style: const TextStyle(fontSize: 10, color: _muted),
-                      ),
+                        ),
+                      ],
                     ],
                   ),
-                ),
-              ),
-            ],
-          );
-        }),
-      );
-
-  Widget _destinationCard() => _infoCard(
-        title: _isCollection ? 'Collection point' : 'Delivering to',
-        children: [
-          Text(
-            _isCollection ? _sellerAddress : widget.order.address,
-            style: const TextStyle(fontSize: 11, color: _ink),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _isCollection
-                ? 'Please show your order number when you arrive.'
-                : 'Delivery method: Doorstep delivery',
-            style: const TextStyle(fontSize: 10, color: _muted),
-          ),
-        ],
-      );
-
-  Widget _itemsCard() => _infoCard(
-        title:
-            'Your items · ${widget.order.items.fold<int>(0, (sum, item) => sum + item.quantity)}',
-        children: [
-          ...widget.order.items.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 7),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${item.product.name} ${item.selectedSize} × ${item.quantity}',
-                      style: const TextStyle(fontSize: 11, color: _ink),
-                    ),
-                  ),
+                  const SizedBox(height: 4),
                   Text(
-                    'RM${item.subtotal.toStringAsFixed(2)}',
-                    style: const TextStyle(fontSize: 11, color: _ink),
+                    complete
+                        ? 'Completed'
+                        : current
+                        ? 'In progress'
+                        : 'Waiting',
+                    style: const TextStyle(fontSize: 10, color: _muted),
                   ),
                 ],
               ),
             ),
           ),
-          const Divider(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        ],
+      );
+    }),
+  );
+
+  Widget _destinationCard() => _infoCard(
+    title: _isCollection ? 'Collection point' : 'Delivering to',
+    children: [
+      Text(
+        _isCollection ? _sellerAddress : widget.order.address,
+        style: const TextStyle(fontSize: 11, color: _ink),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        _isCollection
+            ? 'Please show your order number when you arrive.'
+            : 'Delivery method: Doorstep delivery',
+        style: const TextStyle(fontSize: 10, color: _muted),
+      ),
+    ],
+  );
+
+  Widget _itemsCard() => _infoCard(
+    title:
+        'Your items · ${widget.order.items.fold<int>(0, (sum, item) => sum + item.quantity)}',
+    children: [
+      ...widget.order.items.map(
+        (item) => Padding(
+          padding: const EdgeInsets.only(bottom: 7),
+          child: Row(
             children: [
-              const Text(
-                'Total',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              Expanded(
+                child: Text(
+                  '${item.product.name} ${item.selectedSize} × ${item.quantity}',
+                  style: const TextStyle(fontSize: 11, color: _ink),
+                ),
               ),
               Text(
-                'RM${widget.order.total.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
+                'RM${item.subtotal.toStringAsFixed(2)}',
+                style: const TextStyle(fontSize: 11, color: _ink),
               ),
             ],
           ),
+        ),
+      ),
+      const Divider(height: 12),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const Text(
+            'Total',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+          Text(
+            'RM${widget.order.total.toStringAsFixed(2)}',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
         ],
-      );
+      ),
+    ],
+  );
 
-  Widget _infoCard({
-    required String title,
-    required List<Widget> children,
-  }) =>
+  Widget _infoCard({required String title, required List<Widget> children}) =>
       Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
