@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/order_provider.dart';
+import '../../widgets/floating_notification_button.dart';
 import '../owner/authentication.dart';
 import 'catalog_screen.dart';
 import 'feedback_screen.dart';
 import 'order_history_screen.dart';
+import 'order_tracking_screen.dart';
 
 class CustomerHomeScreen extends StatelessWidget {
   const CustomerHomeScreen({super.key});
@@ -14,6 +17,33 @@ class CustomerHomeScreen extends StatelessWidget {
     if (!context.mounted) return;
     context.read<PaymentProvider>().setOwnerLogin(false);
     Navigator.of(context).pushNamedAndRemoveUntil('/auth', (route) => false);
+  }
+
+  void _openOrderTracking(BuildContext context) {
+    final activeOrders = context
+        .read<OrderProvider>()
+        .orders
+        .where((order) => order.categoryTab == 'Active')
+        .toList();
+
+    if (activeOrders.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('You have no active orders to track.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OrderTrackingScreen(order: activeOrders.first),
+      ),
+    );
   }
 
   @override
@@ -34,7 +64,7 @@ class CustomerHomeScreen extends StatelessWidget {
           'assets/images/kerepekhub_logo_font.png',
           height: 26,
           fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const Text(
+          errorBuilder: (_, _, _) => const Text(
             'KerepekHub',
             style: TextStyle(
               color: Color(0xFF222222),
@@ -48,6 +78,7 @@ class CustomerHomeScreen extends StatelessWidget {
           child: Container(color: const Color(0xFFEEEEEE), height: 1),
         ),
       ),
+      floatingActionButton: const FloatingNotificationButton(isOwner: false),
       body: SafeArea(
         child: Column(
           children: [
@@ -60,13 +91,22 @@ class CustomerHomeScreen extends StatelessWidget {
                       child: _BannerRowTile(
                         label: 'MENU',
                         imageAsset: 'assets/images/spicy_cheese.png',
-                        overlayColor: const Color(0x99D97706),
+                        overlayColor: const Color(0x99097706),
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (_) => const CatalogScreen(),
                           ),
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: _BannerRowTile(
+                        label: 'ORDER TRACKING',
+                        imageAsset: 'assets/images/seaweed_spicy.png',
+                        overlayColor: const Color(0x990F766E),
+                        onTap: () => _openOrderTracking(context),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -147,7 +187,7 @@ class _BannerRowTile extends StatelessWidget {
             Image.asset(
               imageAsset,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
             Container(color: overlayColor),
             Align(

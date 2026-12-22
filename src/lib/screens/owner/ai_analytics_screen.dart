@@ -127,7 +127,7 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
             'assets/images/kerepekhub_logo_font.png',
             height: 24,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Text(
+            errorBuilder: (_, _, _) => const Text(
               'KerepekHub',
               style: TextStyle(
                 color: _brandCharcoal,

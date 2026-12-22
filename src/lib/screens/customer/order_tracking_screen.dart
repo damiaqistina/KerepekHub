@@ -237,14 +237,28 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         ),
       );
 
-  Widget _mapSection() {
-    final customer = _customerLocation;
-
-    if (_isCollection) {
-      return _buildMap(
-        destination: null,
-        route: null,
-        extraInfo: 'Collection point: $_sellerAddress',
+  Widget _mapSection(LatLng? destination) {
+    if (destination == null) {
+      return Container(
+        height: 178,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0F1F0),
+          border: Border.all(color: _line),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Stack(children: [
+          const Center(child: Icon(Icons.map_outlined, size: 48, color: Color(0xFF9A9A9A))),
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12,
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .95), borderRadius: BorderRadius.circular(6)),
+              child: const Text('Map location will appear once destination coordinates are available.', style: TextStyle(fontSize: 11, color: _muted), textAlign: TextAlign.center),
+            ),
+          ),
+        ]),
       );
     }
 

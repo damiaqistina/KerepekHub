@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/floating_notification_button.dart';
 import '../customer/catalog_screen.dart';
 import '../customer/feedback_screen.dart';
 import 'ai_analytics_screen.dart';
 import 'authentication.dart';
+import 'order_processing_screen.dart';
 import 'payment_verification_screen.dart';
 
 class OwnerHomeScreen extends StatefulWidget {
@@ -183,7 +185,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
           'assets/images/kerepekhub_logo_font.png',
           height: 26,
           fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const Text(
+          errorBuilder: (_, _, _) => const Text(
             'KerepekHub',
             style: TextStyle(
               color: Color(0xFF222222),
@@ -209,6 +211,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
           child: Container(color: const Color(0xFFEEEEEE), height: 1),
         ),
       ),
+      floatingActionButton: const FloatingNotificationButton(isOwner: true),
       body: SafeArea(
         child: Column(
           children: [
@@ -217,6 +220,20 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Column(
                   children: [
+                    Expanded(
+                      child: _OwnerBannerTile(
+                        label: 'ORDERS',
+                        imageAsset: 'assets/images/seaweed_original.png',
+                        overlayColor: const Color(0x990F766E),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const OrderProcessingScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     Expanded(
                       child: _OwnerBannerTile(
                         label: 'MENU',
@@ -308,7 +325,7 @@ class _OwnerBannerTile extends StatelessWidget {
             Image.asset(
               imageAsset,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
             Container(color: overlayColor),
             Align(
