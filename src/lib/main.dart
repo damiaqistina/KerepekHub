@@ -9,9 +9,11 @@ import 'providers/feedback_provider.dart';
 import 'providers/order_provider.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/customer/catalog_screen.dart';
+import 'screens/customer/cart/cart_screen.dart';
 import 'screens/customer/customer_home_screen.dart';
 import 'screens/customer/feedback_screen.dart';
 import 'screens/customer/order_history_screen.dart';
+import 'screens/customer/order_tracking_screen.dart';
 import 'screens/owner/ai_analytics_screen.dart';
 import 'screens/owner/authentication.dart';
 import 'screens/owner/owner_home_screen.dart';
@@ -63,8 +65,99 @@ class KerepekHubApp extends StatelessWidget {
         '/payments': (context) => const PaymentVerificationScreen(),
         '/ai-analytics': (context) => const AiAnalyticsScreen(),
       },
-      onUnknownRoute: (settings) => MaterialPageRoute(
-        builder: (_) => const AuthScreen(),
+      onUnknownRoute: (settings) =>
+          MaterialPageRoute(builder: (_) => const AuthScreen()),
+    );
+  }
+}
+
+class CustomerShell extends StatefulWidget {
+  const CustomerShell({super.key});
+
+  @override
+  State<CustomerShell> createState() => _CustomerShellState();
+}
+
+class _CustomerShellState extends State<CustomerShell> {
+  int _currentIndex = 0;
+
+  void _goToTab(int index) {
+    setState(() => _currentIndex = index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          CatalogScreen(onViewCartTap: () => _goToTab(1)),
+          CartScreen(onBackToCatalog: () => _goToTab(0)),
+          Consumer<OrderProvider>(
+            builder: (context, orderProvider, child) {
+              final activeOrders = orderProvider.orders
+                  .where((order) => order.categoryTab == 'Active')
+                  .toList();
+
+              if (activeOrders.isEmpty) {
+                return Scaffold(
+                  appBar: AppBar(title: const Text('Order Tracking')),
+                  body: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.location_on_outlined, size: 60),
+                        const SizedBox(height: 16),
+                        const Text('You have no active orders.'),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () => _goToTab(0),
+                          child: const Text('Browse Products'),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              return OrderTrackingScreen(order: activeOrders.first);
+            },
+          ),
+          OrderHistoryScreen(onBackToHomeTap: () => _goToTab(0)),
+          const FeedbackScreen(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: Colors.white,
+        selectedIndex: _currentIndex,
+        onDestinationSelected: _goToTab,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.storefront_outlined),
+            selectedIcon: Icon(Icons.storefront),
+            label: 'Catalog',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.shopping_bag_outlined),
+            selectedIcon: Icon(Icons.shopping_bag),
+            label: 'Cart',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.location_on_outlined),
+            selectedIcon: Icon(Icons.location_on),
+            label: 'Tracking',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long),
+            label: 'Orders',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.star_outline),
+            selectedIcon: Icon(Icons.star),
+            label: 'Reviews',
+          ),
+        ],
       ),
     );
   }

@@ -118,4 +118,26 @@ class OrderProvider extends ChangeNotifier {
     _orders.insert(0, newOrder);
     notifyListeners();
   }
+
+  /// Updates an order locally. Connect this to the Supabase Realtime stream
+  /// when the orders table/status column is finalized.
+  void updateOrderStatus(String orderId, String status) {
+    final index = _orders.indexWhere((order) => order.orderId == orderId);
+    if (index == -1) return;
+    final old = _orders[index];
+    final completed = status.toLowerCase().contains('deliver') ||
+        status.toLowerCase().contains('collected');
+    _orders[index] = OrderRecord(
+      orderId: old.orderId,
+      orderDate: old.orderDate,
+      deliveryMethod: old.deliveryMethod,
+      address: old.address,
+      orderStatus: status,
+      latitude: old.latitude,
+      longitude: old.longitude,
+      categoryTab: completed ? 'Completed' : old.categoryTab,
+      items: old.items,
+    );
+    notifyListeners();
+  }
 }
