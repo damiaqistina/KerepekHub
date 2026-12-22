@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../providers/auth_provider.dart';
 import '../../widgets/floating_notification_button.dart';
-import '../customer/catalog_screen.dart';
+import 'stock_product_management_screen.dart';
 import '../customer/feedback_screen.dart';
 import 'ai_analytics_screen.dart';
 import 'authentication.dart';
@@ -36,9 +37,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
       barrierDismissible: true,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
         contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -97,10 +96,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                     value: 'RM1,120.00 (+18%)',
                   ),
                   SizedBox(height: 6),
-                  _InsightRow(
-                    label: 'Verified Orders',
-                    value: '58 orders',
-                  ),
+                  _InsightRow(label: 'Verified Orders', value: '58 orders'),
                   SizedBox(height: 6),
                   _InsightRow(
                     label: 'Low / Out of Stock',
@@ -145,9 +141,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
               Navigator.of(dialogContext).pop();
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const AiAnalyticsScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const AiAnalyticsScreen()),
               );
             },
             child: const Text(
@@ -200,9 +194,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
             icon: const Icon(Icons.auto_awesome, color: Color(0xFF222222)),
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (_) => const AiAnalyticsScreen(),
-              ),
+              MaterialPageRoute(builder: (_) => const AiAnalyticsScreen()),
             ),
           ),
         ],
@@ -242,7 +234,8 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const CatalogScreen(isOwner: true),
+                            builder: (_) =>
+                                const StockProductManagementScreen(),
                           ),
                         ),
                       ),
@@ -282,7 +275,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Text(
-                '• Crisp delicacy brought to you by Serooja •',
+                '- Crisp delicacy brought to you by Serooja -',
                 style: TextStyle(
                   fontSize: 12,
                   fontStyle: FontStyle.italic,
@@ -369,10 +362,7 @@ class _InsightRow extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 12.5,
-            color: Color(0xFF555555),
-          ),
+          style: const TextStyle(fontSize: 12.5, color: Color(0xFF555555)),
         ),
         Text(
           value,
