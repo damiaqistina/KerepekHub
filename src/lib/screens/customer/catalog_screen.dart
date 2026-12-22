@@ -9,8 +9,13 @@ import '../../providers/cart_provider.dart';
 
 class CatalogScreen extends StatefulWidget {
   final VoidCallback? onViewCartTap;
+  final bool isOwner;
 
-  const CatalogScreen({super.key, this.onViewCartTap});
+  const CatalogScreen({
+    super.key,
+    this.onViewCartTap,
+    this.isOwner = false,
+  });
 
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();

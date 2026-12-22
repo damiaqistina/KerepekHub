@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:kerepekhub/screens/owner/authentication.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -11,10 +10,14 @@ import 'providers/order_provider.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/customer/catalog_screen.dart';
 import 'screens/customer/cart/cart_screen.dart';
+import 'screens/customer/customer_home_screen.dart';
 import 'screens/customer/feedback_screen.dart';
 import 'screens/customer/order_history_screen.dart';
-import 'screens/owner/payment_verification_screen.dart';
 import 'screens/customer/order_tracking_screen.dart';
+import 'screens/owner/ai_analytics_screen.dart';
+import 'screens/owner/authentication.dart';
+import 'screens/owner/owner_home_screen.dart';
+import 'screens/owner/payment_verification_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,16 +54,22 @@ class KerepekHubApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xFFF4C430),
         scaffoldBackgroundColor: Colors.white,
       ),
-      home: const AuthScreen(),
+      initialRoute: '/auth',
       routes: {
-        '/home': (context) => const CustomerShell(),
+        '/auth': (context) => const AuthScreen(),
+        '/home': (context) => const CustomerHomeScreen(),
+        '/owner-home': (context) => const OwnerHomeScreen(),
+        '/menu': (context) => const CatalogScreen(),
+        '/order-history': (context) => const OrderHistoryScreen(),
+        '/reviews': (context) => const FeedbackScreen(),
         '/payments': (context) => const PaymentVerificationScreen(),
+        '/ai-analytics': (context) => const AiAnalyticsScreen(),
       },
+      onUnknownRoute: (settings) =>
+          MaterialPageRoute(builder: (_) => const AuthScreen()),
     );
   }
 }
-
-
 
 class CustomerShell extends StatefulWidget {
   const CustomerShell({super.key});
@@ -82,12 +91,8 @@ class _CustomerShellState extends State<CustomerShell> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          CatalogScreen(
-            onViewCartTap: () => _goToTab(1),
-          ),
-          CartScreen(
-            onBackToCatalog: () => _goToTab(0),
-          ),
+          CatalogScreen(onViewCartTap: () => _goToTab(1)),
+          CartScreen(onBackToCatalog: () => _goToTab(0)),
           Consumer<OrderProvider>(
             builder: (context, orderProvider, child) {
               final activeOrders = orderProvider.orders
@@ -101,10 +106,7 @@ class _CustomerShellState extends State<CustomerShell> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 60,
-                        ),
+                        const Icon(Icons.location_on_outlined, size: 60),
                         const SizedBox(height: 16),
                         const Text('You have no active orders.'),
                         const SizedBox(height: 12),
@@ -118,14 +120,10 @@ class _CustomerShellState extends State<CustomerShell> {
                 );
               }
 
-              return OrderTrackingScreen(
-                order: activeOrders.first,
-              );
+              return OrderTrackingScreen(order: activeOrders.first);
             },
           ),
-          OrderHistoryScreen(
-            onBackToHomeTap: () => _goToTab(0),
-          ),
+          OrderHistoryScreen(onBackToHomeTap: () => _goToTab(0)),
           const FeedbackScreen(),
         ],
       ),
