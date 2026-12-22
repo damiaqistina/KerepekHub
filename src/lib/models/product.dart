@@ -6,6 +6,7 @@ class Product {
   final double priceMyr;
   final int stockCount;
   final String imageUrl;
+  final DateTime? bestBefore;
 
   const Product({
     required this.id,
@@ -15,6 +16,7 @@ class Product {
     required this.priceMyr,
     required this.stockCount,
     required this.imageUrl,
+    this.bestBefore,
   });
 
   factory Product.fromMap(Map<String, dynamic> map) {
@@ -26,6 +28,9 @@ class Product {
       priceMyr: (map['price_myr'] as num).toDouble(),
       stockCount: map['stock_count'] ?? 0,
       imageUrl: map['image_url'] ?? '',
+      bestBefore: map['best_before'] == null
+          ? null
+          : DateTime.tryParse(map['best_before'].toString()),
     );
   }
 }
