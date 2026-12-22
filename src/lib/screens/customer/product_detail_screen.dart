@@ -5,10 +5,12 @@ import '../../providers/cart_provider.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final Product product;
+  final bool isOwner;
 
   const ProductDetailScreen({
     super.key,
     required this.product,
+    this.isOwner = false,
   });
 
   @override
@@ -153,141 +155,144 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
           ),
 
-          const SizedBox(height: 24),
+          // Quantity, Subtotal, and Add to cart (hidden for Owner view-only mode)
+          if (!widget.isOwner) ...[
+            const SizedBox(height: 24),
 
-          // Quantity selector
-          const Text(
-            'Quantity',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+            // Quantity selector
+            const Text(
+              'Quantity',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
 
-          const SizedBox(height: 10),
+            const SizedBox(height: 10),
 
-          Row(
-            children: [
-              IconButton(
-                onPressed: _quantity > 1
-                    ? () {
-                        setState(() => _quantity--);
-                      }
-                    : null,
-                icon: const Icon(Icons.remove),
-              ),
-
-              Text(
-                '$_quantity',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-
-              IconButton(
-                onPressed: _quantity < product.stockCount
-                    ? () {
-                        setState(() => _quantity++);
-                      }
-                    : null,
-                icon: const Icon(Icons.add),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-
-          // Subtotal
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: const Color(0xFFCCCCCC),
-              ),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Row(
               children: [
-                const Text(
-                  'Subtotal',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
+                IconButton(
+                  onPressed: _quantity > 1
+                      ? () {
+                          setState(() => _quantity--);
+                        }
+                      : null,
+                  icon: const Icon(Icons.remove),
+                ),
+
+                Text(
+                  '$_quantity',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Text(
-                  'RM${_subtotal.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                  ),
+
+                IconButton(
+                  onPressed: _quantity < product.stockCount
+                      ? () {
+                          setState(() => _quantity++);
+                        }
+                      : null,
+                  icon: const Icon(Icons.add),
                 ),
               ],
             ),
-          ),
 
-          const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-          // Add to cart
-          SizedBox(
-            height: 48,
-            child: ElevatedButton(
-              onPressed: isOutOfStock
-                  ? null
-                  : () {
-                      // Check stock for the selected size
-                      final currentQty = cart.getQuantity(
-                        product.id,
-                        selectedSize: _selectedSize,
-                      );
+            // Subtotal
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: const Color(0xFFCCCCCC),
+                ),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Subtotal',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    'RM${_subtotal.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
-                      if (currentQty + _quantity >
-                          product.stockCount) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Not enough stock available.',
-                            ),
-                          ),
-                        );
-                        return;
-                      }
+            const SizedBox(height: 20),
 
-                      // Add selected size and quantity
-                      for (int i = 0; i < _quantity; i++) {
-                        cart.addItem(
-                          product,
+            // Add to cart
+            SizedBox(
+              height: 48,
+              child: ElevatedButton(
+                onPressed: isOutOfStock
+                    ? null
+                    : () {
+                        // Check stock for the selected size
+                        final currentQty = cart.getQuantity(
+                          product.id,
                           selectedSize: _selectedSize,
                         );
-                      }
 
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Added to cart successfully!'),
-                        ),
-                      );
+                        if (currentQty + _quantity >
+                            product.stockCount) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Not enough stock available.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
 
-                      Navigator.pop(context);
-                    },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF222222),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: Colors.grey.shade300,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
+                        // Add selected size and quantity
+                        for (int i = 0; i < _quantity; i++) {
+                          cart.addItem(
+                            product,
+                            selectedSize: _selectedSize,
+                          );
+                        }
+
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Added to cart successfully!'),
+                          ),
+                        );
+
+                        Navigator.pop(context);
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF222222),
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: Colors.grey.shade300,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                 ),
-              ),
-              child: const Text(
-                'Add to cart',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                child: const Text(
+                  'Add to cart',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
