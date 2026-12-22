@@ -120,8 +120,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (!mounted || receipt == null) return;
 
-      final size = receipt.length();
-
       final bytes = await receipt.readAsBytes();
 
       if (!mounted || !_isQRPayment || _isPlacingOrder) {
