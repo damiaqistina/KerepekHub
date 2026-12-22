@@ -2,21 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
 import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/feedback_provider.dart';
+import 'providers/notification_provider.dart';
 import 'providers/order_provider.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/customer/catalog_screen.dart';
 import 'screens/customer/cart/cart_screen.dart';
 import 'screens/customer/customer_home_screen.dart';
 import 'screens/customer/feedback_screen.dart';
+import 'screens/customer/notification_screen.dart';
 import 'screens/customer/order_history_screen.dart';
 import 'screens/customer/order_tracking_screen.dart';
 import 'screens/owner/ai_analytics_screen.dart';
 import 'screens/owner/authentication.dart';
 import 'screens/owner/owner_home_screen.dart';
+import 'screens/owner/order_processing_screen.dart';
 import 'screens/owner/payment_verification_screen.dart';
 
 Future<void> main() async {
@@ -26,13 +28,13 @@ Future<void> main() async {
     url: dotenv.env['SUPABASE_URL'] ?? '',
     publishableKey: dotenv.env['SUPABASE_ANON_KEY'] ?? '',
   );
-
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => FeedbackProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
         ChangeNotifierProvider(create: (_) => OrderProvider()),
         ChangeNotifierProvider(create: (_) => PaymentProvider()),
       ],
@@ -59,6 +61,8 @@ class KerepekHubApp extends StatelessWidget {
         '/auth': (context) => const AuthScreen(),
         '/home': (context) => const CustomerHomeScreen(),
         '/owner-home': (context) => const OwnerHomeScreen(),
+        '/owner-orders': (context) => const OrderProcessingScreen(),
+        '/notifications': (context) => const CustomerNotificationsScreen(),
         '/menu': (context) => const CatalogScreen(),
         '/order-history': (context) => const OrderHistoryScreen(),
         '/reviews': (context) => const FeedbackScreen(),
@@ -98,7 +102,6 @@ class _CustomerShellState extends State<CustomerShell> {
               final activeOrders = orderProvider.orders
                   .where((order) => order.categoryTab == 'Active')
                   .toList();
-
               if (activeOrders.isEmpty) {
                 return Scaffold(
                   appBar: AppBar(title: const Text('Order Tracking')),
@@ -119,7 +122,6 @@ class _CustomerShellState extends State<CustomerShell> {
                   ),
                 );
               }
-
               return OrderTrackingScreen(order: activeOrders.first);
             },
           ),
