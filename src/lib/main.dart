@@ -21,13 +21,14 @@ import 'screens/owner/customer_list_screen.dart';
 import 'screens/owner/owner_home_screen.dart';
 import 'screens/owner/order_processing_screen.dart';
 import 'screens/owner/payment_verification_screen.dart';
+import 'screens/owner/customer_list_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: '.env');
   await Supabase.initialize(
-    url: dotenv.env['SUPABASE_URL'] ?? '',
-    publishableKey: dotenv.env['SUPABASE_ANON_KEY'] ?? '',
+    url: 'https://fgdyzsfngcezwqnjutfz.supabase.co',
+    publishableKey: 'sb_publishable_zTi6NDgBXP0OGpWRWtW6Dw_hdQW2rEo',
   );
   runApp(
     MultiProvider(

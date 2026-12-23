@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../owner/authentication.dart';
 
-/// Implements `UI-01` customer registration and login flows (`FR-01`, `FR-02`).
+/// Implements UI-01 customer registration and login flows (FR-01, FR-02)
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, this.initialIsRegister = false});
 
@@ -20,12 +21,14 @@ class _AuthScreenState extends State<AuthScreen> {
   static const int _minPasswordLength = 6;
 
   late bool _isRegister;
+
   final GlobalKey<FormState> _loginFormKey = GlobalKey<FormState>();
   final GlobalKey<FormState> _registerFormKey = GlobalKey<FormState>();
 
   final TextEditingController _firstNameCtrl = TextEditingController();
   final TextEditingController _lastNameCtrl = TextEditingController();
   final TextEditingController _emailCtrl = TextEditingController();
+  final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _passwordCtrl = TextEditingController();
   final TextEditingController _confirmPasswordCtrl = TextEditingController();
 
@@ -43,6 +46,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _firstNameCtrl.dispose();
     _lastNameCtrl.dispose();
     _emailCtrl.dispose();
+    _phoneCtrl.dispose();
     _passwordCtrl.dispose();
     _confirmPasswordCtrl.dispose();
     super.dispose();
@@ -51,40 +55,39 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _submitLogin() async {
     if (!_loginFormKey.currentState!.validate()) return;
     final AuthProvider auth = context.read<AuthProvider>();
-
     final String? role = await auth.login(
-      email: _emailCtrl.text,
+      email: _emailCtrl.text.trim(),
       password: _passwordCtrl.text,
     );
     if (!mounted) return;
-
     if (role == null) {
       _showSnack(auth.errorMessage ?? 'Login failed.');
       return;
     }
 
-    // Route by role so owner and customer flows stay isolated.
-    final String route = role == 'owner' ? '/payments' : '/home';
+    final bool isOwner = role == 'owner';
+    context.read<PaymentProvider>().setOwnerLogin(isOwner);
+
+    final String route = isOwner ? '/owner-home' : '/home';
     Navigator.of(context).pushReplacementNamed(route);
   }
 
   Future<void> _submitRegister() async {
     if (!_registerFormKey.currentState!.validate()) return;
     final AuthProvider auth = context.read<AuthProvider>();
-
     final bool ok = await auth.registerCustomer(
-      firstName: _firstNameCtrl.text,
-      lastName: _lastNameCtrl.text,
-      email: _emailCtrl.text,
+      firstName: _firstNameCtrl.text.trim(),
+      lastName: _lastNameCtrl.text.trim(),
+      email: _emailCtrl.text.trim(),
+      phone: _phoneCtrl.text.trim(),
       password: _passwordCtrl.text,
     );
     if (!mounted) return;
-
     if (!ok) {
       _showSnack(auth.errorMessage ?? 'Registration failed.');
       return;
     }
-
+    _phoneCtrl.clear();
     _passwordCtrl.clear();
     _confirmPasswordCtrl.clear();
     _showSnack(
@@ -99,11 +102,9 @@ class _AuthScreenState extends State<AuthScreen> {
       _showSnack('Enter your email above first to reset your password.');
       return;
     }
-
     final AuthProvider auth = context.read<AuthProvider>();
     final bool ok = await auth.resetPassword(email);
     if (!mounted) return;
-
     _showSnack(
       ok
           ? 'Password reset email sent to $email.'
@@ -281,12 +282,28 @@ class _AuthScreenState extends State<AuthScreen> {
             },
           ),
           const SizedBox(height: 16),
+          _fieldLabel('Phone Number'),
+          TextFormField(
+            controller: _phoneCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: _fieldDecoration(hint: '012-3456789'),
+            validator: (String? v) {
+              final String raw = v?.trim() ?? '';
+              if (raw.isEmpty) return 'Phone number is required';
+              final String digits = raw.replaceAll(RegExp(r'\D'), '');
+              if (digits.length < 9 || digits.length > 13) {
+                return 'Enter a valid phone number';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
           _fieldLabel('Password'),
           TextFormField(
             controller: _passwordCtrl,
             obscureText: _obscurePassword,
             decoration: _fieldDecoration(
-              hint: '••••••',
+              hint: '......',
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscurePassword
@@ -316,7 +333,7 @@ class _AuthScreenState extends State<AuthScreen> {
             controller: _confirmPasswordCtrl,
             obscureText: _obscureConfirm,
             decoration: _fieldDecoration(
-              hint: '••••••',
+              hint: '......',
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscureConfirm
@@ -376,7 +393,6 @@ class _AuthScreenState extends State<AuthScreen> {
               GestureDetector(
                 onTap: () => _showInfoDialog(
                   'Privacy Policy',
-                  // PDPA 2010: keep personal details out of AI analytics payloads.
                   'Personal contact details are protected under PDPA 2010 and are not shared with AI prompts.',
                 ),
                 child: const Text(
