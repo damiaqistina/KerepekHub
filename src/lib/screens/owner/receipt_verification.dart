@@ -36,15 +36,23 @@ class Payment {
       paymentStatus == 'Pending cash payment';
 
   String get displayOrderID =>
-      orderID.length >= 8 && orderID.contains('-') && !orderID.startsWith('ORD-')
-          ? 'ORD-${orderID.substring(0, 8).toUpperCase()}'
-          : orderID;
+      orderID.length >= 8 &&
+          orderID.contains('-') &&
+          !orderID.startsWith('ORD-')
+      ? 'ORD-${orderID.substring(0, 8).toUpperCase()}'
+      : orderID;
 
   factory Payment.fromOrder(Map<String, dynamic> row) {
     final id = row['id'].toString();
     final path = row['payment_receipt_path']?.toString() ?? '';
     final method = row['payment_method']?.toString() ?? '';
-    final name = (row['customer_name']?.toString() ?? '').trim();
+    final profile = row['profiles'] as Map<String, dynamic>?;
+    final profileName =
+        '${profile?['first_name'] ?? ''}${profile?['last_name'] ?? ''}'.trim();
+    final name = profileName.isNotEmpty
+        ? profileName
+        : (row['customer_name']?.toString() ?? '').trim();
+        
     final payment = Payment(
       id,
       id,
@@ -52,20 +60,21 @@ class Payment {
       double.tryParse(row['total_amount']?.toString() ?? '') ?? 0.0,
       path,
       path.isEmpty
-        ? 'none'
-        : path.toLowerCase().endsWith('.pdf')
-        ? 'pdf'
-        : 'image',
-        
-    false,
+          ? 'none'
+          : path.toLowerCase().endsWith('.pdf')
+          ? 'pdf'
+          : 'image',
+
+      false,
       paymentMethod: method,
       deliveryMethod: row['delivery_method']?.toString() ?? '',
     );
 
-    payment.paymentStatus = row['payment_status']?.toString() ??
-      (method.toLowerCase() == 'cash'
-        ? 'Pending cash payment'
-        : 'Pending verification');
+    payment.paymentStatus =
+        row['payment_status']?.toString() ??
+        (method.toLowerCase() == 'cash'
+            ? 'Pending cash payment'
+            : 'Pending verification');
     payment.orderStatus = row['order_status']?.toString() ?? 'Pending';
     payment.verifiedAt = row['payment_verified_at']?.toString() ?? '';
     payment.rejectReason = row['payment_reject_reason']?.toString() ?? '';
