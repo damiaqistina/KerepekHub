@@ -5,6 +5,7 @@ import '../../models/order_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/order_provider.dart';
 import 'feedback_screen.dart';
+import '../../widgets/kerepekhub_app_bar.dart';
 
 class OrderHistoryScreen extends StatefulWidget {
   final VoidCallback? onBackToHomeTap;
@@ -66,7 +67,10 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
 
               for (final lineItem in order.items) {
                 for (int i = 0; i < lineItem.quantity; i++) {
-                  final ok = cart.addItem(lineItem.product, selectedSize: lineItem.selectedSize);
+                  final ok = cart.addItem(
+                    lineItem.product,
+                    selectedSize: lineItem.selectedSize,
+                  );
                   if (ok) {
                     addedUnits++;
                   } else if (!unavailableItems.contains(
@@ -258,10 +262,8 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0.5,
+      appBar: KerepekHubAppBar(
+        screenName: 'Order History',
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: _brandCharcoal),
           tooltip: 'Back to Home',
@@ -272,31 +274,6 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                   Navigator.pop(context);
                 }
               },
-        ),
-        titleSpacing: 0,
-
-        //Kerepek hub logo
-        title: Row(
-          children: [
-            Image.asset(
-              'assets/images/kerepekhub_logo_font.png',
-              height: 24,
-              fit: BoxFit.contain,
-            ),
-            const SizedBox(width: 6),
-            const Text(
-              'Order History',
-              style: TextStyle(
-                color: Color(0xFF222222),
-                fontWeight: FontWeight.w600,
-                fontSize: 16,
-              ),
-            ),
-          ],
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: const Color(0xFFEEEEEE), height: 1),
         ),
       ),
       body: Column(

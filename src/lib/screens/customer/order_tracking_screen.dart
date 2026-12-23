@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
-
+import '../../widgets/kerepekhub_app_bar.dart';
 import '../../models/order_model.dart';
 
 /// UI-04: Order Status & Location Tracking.
@@ -145,21 +145,11 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
+      appBar: KerepekHubAppBar(
+        screenName: 'Order Tracking',
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: _ink),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          _isCollection ? 'Track collection' : 'Track delivery',
-          style: const TextStyle(
-            color: _ink,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
+          onPressed: () => Navigator.of(context).pop(),
         ),
       ),
       body: SafeArea(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/customer_service.dart';
+import '../../widgets/kerepekhub_app_bar.dart';
 
 class CustomerDetailScreen extends StatefulWidget {
   final Map<String, dynamic> customer;
@@ -52,9 +53,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   Widget build(BuildContext context) {
     final c = widget.customer;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: const Text('Customer Details'),
+      appBar: const KerepekHubAppBar(
+        screenName: 'Customer Details',
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _orders,

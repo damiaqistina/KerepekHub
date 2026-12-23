@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../providers/cart_provider.dart';
 import 'checkout_screen.dart';
+import '../../../widgets/kerepekhub_app_bar.dart';
 
 class CartScreen extends StatelessWidget {
   final VoidCallback onBackToCatalog;
@@ -23,26 +24,8 @@ class CartScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: dark),
-          onPressed: onBackToCatalog,
-        ),
-        title: const Text(
-          'Your cart',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: dark,
-          ),
-        ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: Color(0xFFEEEEEE)),
-        ),
+      appBar: KerepekHubAppBar(
+        screenName: 'Your cart',
       ),
       body: cart.items.isEmpty
           ? Center(
