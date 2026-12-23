@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'product_detail_screen.dart';
+import 'cart/cart_screen.dart';
+
 import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 class CatalogScreen extends StatefulWidget {
   final VoidCallback? onViewCartTap;
+  final bool isOwner;
 
-  const CatalogScreen({super.key, this.onViewCartTap});
+  const CatalogScreen({super.key, this.onViewCartTap, this.isOwner = false});
 
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
@@ -18,54 +24,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String _searchQuery = '';
   bool _sortAscending = true;
 
-  // Mock data for M2 demo using Serooja's snack images
-  final List<Product> _allProducts = const [
-    Product(
-      id: '1',
-      name: 'Crunchy Spicy Cheese',
-      flavour: 'Spicy Cheese',
-      size: 'Packet',
-      priceMyr: 9.00,
-      stockCount: 20,
-      imageUrl: 'assets/images/spicy_cheese.png',
-    ),
-    Product(
-      id: '2',
-      name: 'Crunchy Nestum Milk',
-      flavour: 'Nestum Milk',
-      size: 'Packet',
-      priceMyr: 9.00,
-      stockCount: 15,
-      imageUrl: 'assets/images/nestum_milk.png',
-    ),
-    Product(
-      id: '3',
-      name: 'Seaweed Original',
-      flavour: 'Original Seaweed',
-      size: 'Packet',
-      priceMyr: 9.00,
-      stockCount: 18,
-      imageUrl: 'assets/images/seaweed_original.png',
-    ),
-    Product(
-      id: '4',
-      name: 'Seaweed Spicy Cheese',
-      flavour: 'Spicy Cheese Seaweed',
-      size: 'Packet',
-      priceMyr: 9.50,
-      stockCount: 5,
-      imageUrl: 'assets/images/seaweed_spicy.png',
-    ),
-    Product(
-      id: '5',
-      name: 'Popia Simpul',
-      flavour: 'Traditional Serunding',
-      size: 'Bottle',
-      priceMyr: 10.00,
-      stockCount: 0, // Out of stock item
-      imageUrl: 'assets/images/popia_simpul.png',
-    ),
-  ];
+  List<Product> _allProducts = [];
+  bool _isLoading = true;
+  String? _errorMessage;
 
   // Filter snacks by search keyword and sort by price
   List<Product> get _filteredProducts {
@@ -86,6 +47,35 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return filtered;
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _fetchProducts();
+  }
+
+  Future<void> _fetchProducts() async {
+    try {
+      final response = await Supabase.instance.client
+          .from('products')
+          .select()
+          .order('name');
+
+      if (!mounted) return;
+
+      setState(() {
+        _allProducts = response.map((item) => Product.fromMap(item)).toList();
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage = error.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
   // Add item to cart and block if user tries to exceed available stock
   void _handleAdd(CartProvider cart, Product product) {
     final added = cart.addItem(product);
@@ -97,6 +87,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ),
       );
     }
+  }
+
+  void _openProductDetail(Product product) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            ProductDetailScreen(product: product, isOwner: widget.isOwner),
+      ),
+    );
   }
 
   @override
@@ -145,120 +145,169 @@ class _CatalogScreenState extends State<CatalogScreen> {
           child: Container(color: const Color(0xFFEEEEEE), height: 1),
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Search bar
-                TextField(
-                  controller: _searchController,
-                  onChanged: (value) => setState(() => _searchQuery = value),
-                  decoration: InputDecoration(
-                    hintText: 'Search products',
-                    hintStyle: const TextStyle(
-                      color: Color(0xFF888888),
-                      fontSize: 14,
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      color: Colors.red,
+                      size: 40,
                     ),
-                    prefixIcon: const Icon(
-                      Icons.search,
-                      color: Color(0xFF333333),
-                    ),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close, size: 18),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                          )
-                        : null,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFFCCCCCC)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(
-                        color: Color(0xFF222222),
-                        width: 1.2,
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Failed to load products.',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Price sort chips
-                Row(
-                  children: [
-                    _SortChip(
-                      label: 'Price ascending',
-                      isSelected: _sortAscending,
-                      onTap: () => setState(() => _sortAscending = true),
-                    ),
-                    const SizedBox(width: 8),
-                    _SortChip(
-                      label: 'Price descending',
-                      isSelected: !_sortAscending,
-                      onTap: () => setState(() => _sortAscending = false),
+                    const SizedBox(height: 8),
+                    Text(_errorMessage!, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () {
+                        setState(() {
+                          _isLoading = true;
+                          _errorMessage = null;
+                        });
+                        _fetchProducts();
+                      },
+                      child: const Text('Try again'),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Search bar
+                      TextField(
+                        controller: _searchController,
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value),
+                        decoration: InputDecoration(
+                          hintText: 'Search products',
+                          hintStyle: const TextStyle(
+                            color: Color(0xFF888888),
+                            fontSize: 14,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: Color(0xFF333333),
+                          ),
+                          suffixIcon: _searchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.close, size: 18),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _searchQuery = '');
+                                  },
+                                )
+                              : null,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFCCCCCC),
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF222222),
+                              width: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
 
-                const Text(
-                  'All products',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF222222),
+                      // Price sort chips
+                      Row(
+                        children: [
+                          _SortChip(
+                            label: 'Price ascending',
+                            isSelected: _sortAscending,
+                            onTap: () => setState(() => _sortAscending = true),
+                          ),
+                          const SizedBox(width: 8),
+                          _SortChip(
+                            label: 'Price descending',
+                            isSelected: !_sortAscending,
+                            onTap: () => setState(() => _sortAscending = false),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      const Text(
+                        'All products',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF222222),
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+
+                // 2-column product grid
+                Expanded(
+                  child: products.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'No snacks found matching your search.',
+                            style: TextStyle(
+                              color: Color(0xFF777777),
+                              fontSize: 14,
+                            ),
+                          ),
+                        )
+                      : GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 14,
+                                mainAxisSpacing: 18,
+                                childAspectRatio: widget.isOwner ? 0.80 : 0.66,
+                              ),
+                          itemCount: products.length,
+                          itemBuilder: (context, index) {
+                            final product = products[index];
+                            final qtyInCart = cart.getQuantity(product.id);
+
+                            return _ProductCard(
+                              product: product,
+                              quantityInCart: qtyInCart,
+                              isOwner: widget.isOwner,
+                              onAdd: () => _handleAdd(cart, product),
+                              onRemove: () => cart.removeOneItem(product.id),
+                              onProductTap: () => _openProductDetail(product),
+                            );
+                          },
+                        ),
                 ),
               ],
             ),
-          ),
 
-          // 2-column product grid
-          Expanded(
-            child: products.isEmpty
-                ? const Center(
-                    child: Text(
-                      'No snacks found matching your search.',
-                      style: TextStyle(color: Color(0xFF777777), fontSize: 14),
-                    ),
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 14,
-                          mainAxisSpacing: 18,
-                          childAspectRatio: 0.66,
-                        ),
-                    itemCount: products.length,
-                    itemBuilder: (context, index) {
-                      final product = products[index];
-                      final qtyInCart = cart.getQuantity(product.id);
-
-                      return _ProductCard(
-                        product: product,
-                        quantityInCart: qtyInCart,
-                        onAdd: () => _handleAdd(cart, product),
-                        onRemove: () => cart.removeOneItem(product.id),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-
-      // Bottom view cart bar (only shows when cart is not empty)
-      bottomNavigationBar: cart.totalItemCount > 0
+      // Bottom view cart bar (only shows for customers when cart is not empty)
+      bottomNavigationBar: (!widget.isOwner && cart.totalItemCount > 0)
           ? Container(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               decoration: const BoxDecoration(
@@ -278,15 +327,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   ),
                   onPressed:
                       widget.onViewCartTap ??
-                      () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Opening Cart (${cart.totalItemCount} items · RM${cart.totalAmount.toStringAsFixed(2)})',
-                            ),
+                      () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => CartScreen(
+                            onBackToCatalog: () {
+                              Navigator.pop(context);
+                            },
                           ),
-                        );
-                      },
+                        ),
+                      ),
                   child: Text(
                     'View cart · ${cart.totalItemCount} ${cart.totalItemCount == 1 ? 'item' : 'items'} · RM${cart.totalAmount.toStringAsFixed(2)}',
                     style: const TextStyle(
@@ -349,14 +399,18 @@ class _SortChip extends StatelessWidget {
 class _ProductCard extends StatelessWidget {
   final Product product;
   final int quantityInCart;
+  final bool isOwner;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
+  final VoidCallback onProductTap;
 
   const _ProductCard({
     required this.product,
     required this.quantityInCart,
+    this.isOwner = false,
     required this.onAdd,
     required this.onRemove,
+    required this.onProductTap,
   });
 
   @override
@@ -364,179 +418,193 @@ class _ProductCard extends StatelessWidget {
     final bool isOutOfStock = product.stockCount == 0;
     final bool isLowStock = product.stockCount > 0 && product.stockCount <= 5;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Snack thumbnail (faded slightly if out of stock)
-        AspectRatio(
-          aspectRatio: 1.2,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: Opacity(
-              opacity: isOutOfStock ? 0.55 : 1.0,
-              child: product.imageUrl.startsWith('http')
-                  ? Image.network(
-                      product.imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: const Color(0xFFF5F5F5),
-                        child: const Icon(
-                          Icons.fastfood,
-                          color: Colors.grey,
-                          size: 36,
+    return InkWell(
+      onTap: onProductTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Snack thumbnail (faded slightly if out of stock)
+          AspectRatio(
+            aspectRatio: 1.2,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Opacity(
+                opacity: isOutOfStock ? 0.55 : 1.0,
+                child: product.imageUrl.startsWith('http')
+                    ? Image.network(
+                        product.imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: const Color(0xFFF5F5F5),
+                          child: const Icon(
+                            Icons.fastfood,
+                            color: Colors.grey,
+                            size: 36,
+                          ),
+                        ),
+                      )
+                    : Image.asset(
+                        product.imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: const Color(0xFFF5F5F5),
+                          child: const Icon(
+                            Icons.fastfood,
+                            color: Colors.grey,
+                            size: 36,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // Snack name
+          Text(
+            product.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: isOutOfStock
+                  ? const Color(0xFF888888)
+                  : const Color(0xFF222222),
+            ),
+          ),
+          const SizedBox(height: 2),
+
+          // Price tag
+          Text(
+            'RM${product.priceMyr.toStringAsFixed(2)}',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isOutOfStock
+                  ? const Color(0xFF888888)
+                  : const Color(0xFF222222),
+            ),
+          ),
+          const SizedBox(height: 2),
+
+          // Stock status label (hidden when unavailable for customers)
+          if (!isOutOfStock)
+            Text(
+              isLowStock ? '${product.stockCount} left in stock' : 'In Stock',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: isLowStock
+                    ? const Color(0xFFE53935)
+                    : const Color(0xFF2E9E5B),
+              ),
+            )
+          else if (isOwner)
+            const Text(
+              'Out of stock',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF888888),
+              ),
+            )
+          else
+            const SizedBox(height: 15),
+
+          // Bottom button (hidden for Owner view-only mode)
+          if (!isOwner) ...[
+            const Spacer(),
+            SizedBox(
+              width: double.infinity,
+              height: 38,
+              child: isOutOfStock
+                  ? OutlinedButton(
+                      onPressed: null,
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFCCCCCC)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      child: const Text(
+                        'Unavailable',
+                        style: TextStyle(
+                          color: Color(0xFF888888),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     )
-                  : Image.asset(
-                      product.imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: const Color(0xFFF5F5F5),
-                        child: const Icon(
-                          Icons.fastfood,
-                          color: Colors.grey,
-                          size: 36,
+                  : quantityInCart > 0
+                  ? Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: const Color(0xFF555555)),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          InkWell(
+                            onTap: onRemove,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              child: Icon(
+                                Icons.remove,
+                                size: 16,
+                                color: Color(0xFF222222),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '$quantityInCart',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF222222),
+                            ),
+                          ),
+                          InkWell(
+                            onTap: onAdd,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              child: Icon(
+                                Icons.add,
+                                size: 16,
+                                color: Color(0xFF222222),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : OutlinedButton(
+                      onPressed: onAdd,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF222222),
+                        side: const BorderSide(color: Color(0xFF555555)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
                         ),
                       ),
-                    ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-
-        // Snack name
-        Text(
-          product.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-            color: isOutOfStock
-                ? const Color(0xFF888888)
-                : const Color(0xFF222222),
-          ),
-        ),
-        const SizedBox(height: 2),
-
-        // Price tag
-        Text(
-          'RM${product.priceMyr.toStringAsFixed(2)}',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: isOutOfStock
-                ? const Color(0xFF888888)
-                : const Color(0xFF222222),
-          ),
-        ),
-        const SizedBox(height: 2),
-
-        // Stock status label (hidden when unavailable)
-        if (!isOutOfStock)
-          Text(
-            isLowStock ? '${product.stockCount} left in stock' : 'In Stock',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              color: isLowStock
-                  ? const Color(0xFFE53935)
-                  : const Color(0xFF2E9E5B),
-            ),
-          )
-        else
-          const SizedBox(height: 15),
-        const Spacer(),
-
-        // Bottom button: Unavailable, Add to cart, or quantity stepper (- 1 +)
-        SizedBox(
-          width: double.infinity,
-          height: 38,
-          child: isOutOfStock
-              ? OutlinedButton(
-                  onPressed: null,
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFCCCCCC)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                  child: const Text(
-                    'Unavailable',
-                    style: TextStyle(
-                      color: Color(0xFF888888),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                )
-              : quantityInCart > 0
-              ? Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFF555555)),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      InkWell(
-                        onTap: onRemove,
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          child: Icon(
-                            Icons.remove,
-                            size: 16,
-                            color: Color(0xFF222222),
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '$quantityInCart',
-                        style: const TextStyle(
-                          fontSize: 13,
+                      child: const Text(
+                        '+ Add to cart',
+                        style: TextStyle(
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF222222),
                         ),
                       ),
-                      InkWell(
-                        onTap: onAdd,
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          child: Icon(
-                            Icons.add,
-                            size: 16,
-                            color: Color(0xFF222222),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : OutlinedButton(
-                  onPressed: onAdd,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF222222),
-                    side: const BorderSide(color: Color(0xFF555555)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
                     ),
-                  ),
-                  child: const Text(
-                    '+ Add to cart',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-        ),
-      ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

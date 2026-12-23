@@ -29,6 +29,7 @@ class AuthProvider extends ChangeNotifier {
     required String firstName,
     required String lastName,
     required String email,
+    required String phone,
     required String password,
   }) async {
     _setSubmitting(true);
@@ -37,6 +38,7 @@ class AuthProvider extends ChangeNotifier {
         firstName: firstName,
         lastName: lastName,
         email: email,
+        phone: phone,
         password: password,
       );
       return true;

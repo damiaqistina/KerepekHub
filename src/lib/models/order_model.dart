@@ -3,27 +3,49 @@ import 'product.dart';
 class OrderLineItem {
   final Product product;
   final int quantity;
+  final String selectedSize;
+  final double? purchasedUnitPrice;
 
-  const OrderLineItem({required this.product, required this.quantity});
+  const OrderLineItem({
+    required this.product,
+    required this.quantity,
+    this.selectedSize = 'Small',
+    this.purchasedUnitPrice,
+  });
 
-  double get subtotal => product.priceMyr * quantity;
+  double get unitPrice => purchasedUnitPrice ?? product.priceMyr;
+  double get subtotal => unitPrice * quantity;
 }
 
 class OrderRecord {
   final String orderId;
+  final String customerName;
+  final String phoneNumber;
   final String orderDate;
+  final String scheduledDate;
   final String deliveryMethod;
   final String address;
-  final String orderStatus; // Order taken, Preparing, Delivered, Cancelled
-  final String categoryTab; // Active, Completed, Cancelled (Figure C3 UI-05)
+  final String deliveryArea;
+  final String orderStatus;
+  final bool isPaymentVerified;
+  final double? latitude;
+  final double? longitude;
+  final String categoryTab;
   final List<OrderLineItem> items;
 
   const OrderRecord({
     required this.orderId,
+    this.customerName = 'Customer',
+    this.phoneNumber = '',
     required this.orderDate,
+    this.scheduledDate = '',
     required this.deliveryMethod,
     required this.address,
+    this.deliveryArea = 'General',
     required this.orderStatus,
+    this.isPaymentVerified = false,
+    this.latitude,
+    this.longitude,
     required this.categoryTab,
     required this.items,
   });
