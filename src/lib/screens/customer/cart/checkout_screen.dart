@@ -505,7 +505,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
                 const SizedBox(height: 16),
                 Image.asset(
-                  'assets/images/qr.png',
+                  'assets/images/QR.png',
                   width: 220,
                   height: 220,
                   fit: BoxFit.contain,
