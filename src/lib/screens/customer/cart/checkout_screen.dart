@@ -436,41 +436,44 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
         const SizedBox(height: 12),
 
-        
+        // Self collection (Cash or QR)
+        if (_deliveryMethod == 'Self-collection')
           RadioGroup<String>(
-          groupValue: _paymentMethod,
-          onChanged: (value) {
-            if (value == null || _isPlacingOrder) return;
-            setState(() {
-              _paymentMethod = value;
-              if (value == 'Cash') {
-                _paymentReceipt = null;
-                _receiptBytes = null;
-              }
-          });
-          },
-          child: Column(
-          children: [
-              RadioListTile<String>(
-                title: const Text('Cash'),
-                subtitle: Text(
-                  _deliveryMethod == 'Delivery'
-                  ? 'Pay cash on delivery'
-                  : 'Pay during collection',
+            groupValue: _paymentMethod,
+            onChanged: (value) {
+              if (value == null || _isPlacingOrder) return;
+
+              setState(() {
+                _paymentMethod = value;
+
+                if (value == 'Cash') {
+                  _paymentReceipt = null;
+                  _receiptBytes = null;
+                }
+              });
+            },
+            child: const Column(
+              children: [
+                RadioListTile<String>(
+                  title: Text('Cash'),
+                  subtitle: Text('Pay during collection'),
+                  value: 'Cash',
                 ),
-                value: 'Cash',
+                RadioListTile<String>(
+                  title: Text('QR Payment'),
+                  subtitle: Text('Pay before collection'),
+                  value: 'QR Payment',
+                ),
+              ],
+            ),
           ),
-          RadioListTile<String>(
-            title: const Text('QR Payment'),
-            subtitle: Text(
-              _deliveryMethod == 'Delivery'
-              ? 'Pay before delivery'
-              : 'Pay before collection',
-          ),
-          value: 'QR Payment',
-          ),
-          ],
-          ),
+
+        // Doorstep delivery (QR only)
+        if (_deliveryMethod == 'Delivery')
+          const ListTile(
+            leading: Icon(Icons.qr_code),
+            title: Text('QR Payment'),
+            subtitle: Text('Required for doorstep delivery'),
           ),
 
         // QR payment section
@@ -503,7 +506,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
                 const SizedBox(height: 16),
                 Image.asset(
-                  'assets/images/QR.png',
+                  'assets/images/qr.png',
                   width: 220,
                   height: 220,
                   fit: BoxFit.contain,
