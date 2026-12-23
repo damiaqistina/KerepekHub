@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import '../models/feedback_model.dart';
 
 class FeedbackProvider extends ChangeNotifier {
@@ -29,7 +28,8 @@ class FeedbackProvider extends ChangeNotifier {
       custName: 'Anonymous',
       itemsOrdered: 'Crunchy Spicy Cheese (Packet)',
       rating: 5,
-      comment: 'Super crispy and generous spicy cheese coating! Will definitely reorder.',
+      comment:
+          'Super crispy and generous spicy cheese coating! Will definitely reorder.',
       date: '06 Nov 2026',
     ),
     const CustomerReview(
@@ -43,10 +43,15 @@ class FeedbackProvider extends ChangeNotifier {
     ),
   ];
 
-  List<DeliveredOrder> get eligibleOrders =>
-      _orders.where((o) => !o.isReviewed).toList();
+  final Set<String> _reviewedOrderIds = {};
+
+  List<DeliveredOrder> get eligibleOrders => _orders
+      .where((o) => !o.isReviewed && !_reviewedOrderIds.contains(o.orderID))
+      .toList();
 
   List<CustomerReview> get reviews => List.unmodifiable(_reviews);
+
+  bool isOrderReviewed(String orderId) => _reviewedOrderIds.contains(orderId);
 
   double get averageRating {
     if (_reviews.isEmpty) return 0.0;
@@ -59,6 +64,7 @@ class FeedbackProvider extends ChangeNotifier {
     required int rating,
     required String comment,
     bool isAnonymous = false,
+    String? registeredCustomerName,
   }) {
     final cleanComment = comment.trim().isEmpty
         ? 'Great service and delicious kerepek!'
@@ -66,18 +72,35 @@ class FeedbackProvider extends ChangeNotifier {
 
     final now = DateTime.now();
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
+    final formattedDate =
+        '${now.day.toString().padLeft(2, '0')} ${months[now.month - 1]} ${now.year}';
 
-    final formattedDate = '${now.day.toString().padLeft(2, '0')} ${months[now.month - 1]} ${now.year}';
-    
+    final displayName = isAnonymous
+        ? 'Anonymous'
+        : ((registeredCustomerName != null &&
+                registeredCustomerName.trim().isNotEmpty)
+            ? registeredCustomerName.trim()
+            : order.custName);
+
     _reviews.insert(
       0,
       CustomerReview(
         id: 'REV-${(_reviews.length + 1).toString().padLeft(3, '0')}',
         orderID: order.orderID,
-        custName: isAnonymous? 'Anonymous' : order.custName,
+        custName: displayName,
         itemsOrdered: order.itemsSummary.join(', '),
         rating: rating,
         comment: cleanComment,
@@ -85,10 +108,13 @@ class FeedbackProvider extends ChangeNotifier {
       ),
     );
 
+    _reviewedOrderIds.add(order.orderID);
+
     final idx = _orders.indexWhere((o) => o.orderID == order.orderID);
-    if (idx != -1){
-      _orders[idx].isReviewed =true;
+    if (idx != -1) {
+      _orders[idx].isReviewed = true;
     }
+
     notifyListeners();
   }
 }
