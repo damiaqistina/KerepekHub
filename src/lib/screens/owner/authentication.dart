@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'receipt_verification.dart';
 
 class PaymentProvider extends ChangeNotifier {
@@ -12,9 +13,9 @@ class PaymentProvider extends ChangeNotifier {
   int _loadGeneration = 0;
 
   static const _columns =
-    'id,customer_name,total_amount,delivery_method,order_status,'
-    'payment_method,payment_status,payment_receipt_path,'
-    'payment_reject_reason,payment_verified_at';
+      'id,customer_name,user_id,total_amount,delivery_method,order_status,'
+      'payment_method,payment_status,payment_receipt_path,'
+      'payment_reject_reason,payment_verified_at';
 
   bool get ownerLogin => _ownerLogin;
   bool get isLoading => _isLoading;
@@ -35,6 +36,20 @@ class PaymentProvider extends ChangeNotifier {
     if (_supabase.auth.currentUser == null) return false;
     final result = await _supabase.rpc('kerepek_is_owner');
     return result == true;
+  }
+
+  // Retrieve customer name from profiles
+  Future<Payment> _mapPayment(Map<String, dynamic> row) async {
+    final userId = row['user_id'];
+    if (userId != null) {
+      final profile = await _supabase
+          .from('profiles')
+          .select('first_name, last_name')
+          .eq('id', userId)
+          .maybeSingle();
+      row = {...row, 'profiles': profile};
+    }
+    return Payment.fromOrder(row);
   }
 
   void setOwnerLogin(bool status) {
@@ -67,11 +82,14 @@ class PaymentProvider extends ChangeNotifier {
       final rows = await _supabase.from('orders').select(_columns);
       if (_disposed || generation != _loadGeneration) return;
 
-      _payments.addAll(
+      final payments = await Future.wait(
         rows
-        .where((row) => row['payment_method'] != null)
-        .map((row) => Payment.fromOrder(row)),
+            .where((row) => row['payment_method'] != null)
+            .map((row) => _mapPayment(row)),
       );
+
+      if (_disposed || generation != _loadGeneration) return;
+      _payments.addAll(payments);
     } catch (error) {
       if (generation != _loadGeneration || _disposed) return;
       _errorMessage = 'Unable to load payments: $error';
@@ -106,9 +124,12 @@ class PaymentProvider extends ChangeNotifier {
     String status, {
     String? reason,
   }) async {
+    final generation = _loadGeneration;
     if (!await _isOwner()) {
       throw Exception('Only authorised business owners can verify payments.');
     }
+
+    if (_disposed || generation != _loadGeneration) return;
 
     final index = _payments.indexWhere((p) => p.orderID == orderID);
     if (index == -1) throw Exception('Order not found. Refresh the list.');
@@ -140,13 +161,20 @@ class PaymentProvider extends ChangeNotifier {
         .maybeSingle();
 
     if (row == null) {
-      throw Exception('Payment was not updated. Refresh the list and try again.');
+      throw Exception(
+        'Payment was not updated. Refresh the list and try again.',
+      );
     }
-    if (_disposed) return;
+
+    if (_disposed || generation != _loadGeneration) return;
+    final updatedPayment = Payment.fromOrder({
+      ...row,
+      'customer_name': payment.customerName,
+    });
 
     // Update the local payment list
     final currentIndex = _payments.indexWhere((p) => p.orderID == orderID);
-    if (currentIndex != -1) _payments[currentIndex] = Payment.fromOrder(row);
+    if (currentIndex != -1) _payments[currentIndex] = updatedPayment;
 
     // Notify UI of changes
     _notify();
