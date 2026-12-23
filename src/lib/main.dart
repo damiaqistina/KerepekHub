@@ -1,42 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:kerepekhub/screens/owner/authentication.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/feedback_provider.dart';
+import 'providers/notification_provider.dart';
 import 'providers/order_provider.dart';
 import 'screens/auth/auth_screen.dart';
 import 'screens/customer/catalog_screen.dart';
+import 'screens/customer/cart/cart_screen.dart';
+import 'screens/customer/customer_home_screen.dart';
 import 'screens/customer/feedback_screen.dart';
+import 'screens/customer/notification_screen.dart';
 import 'screens/customer/order_history_screen.dart';
-import 'screens/owner/payment_verification_screen.dart';
-<<<<<<< HEAD
-=======
+import 'screens/customer/order_tracking_screen.dart';
+import 'screens/owner/ai_analytics_screen.dart';
+import 'screens/owner/authentication.dart';
 import 'screens/owner/customer_list_screen.dart';
-import 'widgets/kerepekhub_app_bar.dart';
->>>>>>> 5275d08 (Ensure Reviews and Analytics screen are connected with real/latest orders, not mock)
+import 'screens/owner/owner_home_screen.dart';
+import 'screens/owner/order_processing_screen.dart';
+import 'screens/owner/payment_verification_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: '.env');
   await Supabase.initialize(
-<<<<<<< HEAD
     url: dotenv.env['SUPABASE_URL'] ?? '',
     publishableKey: dotenv.env['SUPABASE_ANON_KEY'] ?? '',
-=======
-    url: 'https://fgdyzsfngcezwqnjutfz.supabase.co',
-    publishableKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZnZHl6c2ZuZ2Nlendxbmp1dGZ6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NDYxOTksImV4cCI6MjExMzQyMjE5OX0.STQLSdXVV4tkWLfS335F0NJ8ZYXknzk5_7ZFyEPijEo',
->>>>>>> 5275d08 (Ensure Reviews and Analytics screen are connected with real/latest orders, not mock)
   );
-
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => FeedbackProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
         ChangeNotifierProvider(create: (_) => OrderProvider()),
         ChangeNotifierProvider(create: (_) => PaymentProvider()),
       ],
@@ -58,11 +57,22 @@ class KerepekHubApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xFFF4C430),
         scaffoldBackgroundColor: Colors.white,
       ),
-      home: const AuthScreen(),
+      initialRoute: '/auth',
       routes: {
-        '/home': (context) => const CustomerShell(),
+        '/auth': (context) => const AuthScreen(),
+        '/home': (context) => const CustomerHomeScreen(),
+        '/owner-home': (context) => const OwnerHomeScreen(),
+        '/owner-orders': (context) => const OrderProcessingScreen(),
+        '/notifications': (context) => const CustomerNotificationsScreen(),
+        '/menu': (context) => const CatalogScreen(),
+        '/order-history': (context) => const OrderHistoryScreen(),
+        '/reviews': (context) => const FeedbackScreen(),
         '/payments': (context) => const PaymentVerificationScreen(),
+        '/ai-analytics': (context) => const AiAnalyticsScreen(),
+        '/owner-customers': (context) => const CustomerListScreen(),
       },
+      onUnknownRoute: (settings) =>
+          MaterialPageRoute(builder: (_) => const AuthScreen()),
     );
   }
 }
@@ -77,14 +87,12 @@ class CustomerShell extends StatefulWidget {
 class _CustomerShellState extends State<CustomerShell> {
   int _currentIndex = 0;
 
+  void _goToTab(int index) {
+    setState(() => _currentIndex = index);
+  }
+
   @override
   Widget build(BuildContext context) {
-<<<<<<< HEAD
-    final List<Widget> screens = [
-      const CatalogScreen(),
-      OrderHistoryScreen(
-        onBackToHomeTap: () => setState(() => _currentIndex = 0),
-=======
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
@@ -98,7 +106,7 @@ class _CustomerShellState extends State<CustomerShell> {
                   .toList();
               if (activeOrders.isEmpty) {
                 return Scaffold(
-                  appBar: const KerepekHubAppBar(screenName: 'Order Tracking'),
+                  appBar: AppBar(title: const Text('Order Tracking')),
                   body: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -122,22 +130,26 @@ class _CustomerShellState extends State<CustomerShell> {
           OrderHistoryScreen(onBackToHomeTap: () => _goToTab(0)),
           const FeedbackScreen(),
         ],
->>>>>>> 5275d08 (Ensure Reviews and Analytics screen are connected with real/latest orders, not mock)
       ),
-      const FeedbackScreen(),
-    ];
-
-    return Scaffold(
-      body: screens[_currentIndex],
       bottomNavigationBar: NavigationBar(
         backgroundColor: Colors.white,
         selectedIndex: _currentIndex,
-        onDestinationSelected: (index) => setState(() => _currentIndex = index),
+        onDestinationSelected: _goToTab,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.storefront_outlined),
             selectedIcon: Icon(Icons.storefront),
             label: 'Catalog',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.shopping_bag_outlined),
+            selectedIcon: Icon(Icons.shopping_bag),
+            label: 'Cart',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.location_on_outlined),
+            selectedIcon: Icon(Icons.location_on),
+            label: 'Tracking',
           ),
           NavigationDestination(
             icon: Icon(Icons.receipt_long_outlined),
