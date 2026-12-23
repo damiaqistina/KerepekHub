@@ -13,6 +13,7 @@ import '../../../providers/notification_provider.dart';
 import '../../../providers/order_provider.dart';
 import 'confirmation_screen.dart';
 import 'location_picker_screen.dart';
+import '../../../widgets/kerepekhub_app_bar.dart'; 
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -435,44 +436,41 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
         const SizedBox(height: 12),
 
-        // Self collection (Cash or QR)
-        if (_deliveryMethod == 'Self-collection')
+        
           RadioGroup<String>(
-            groupValue: _paymentMethod,
-            onChanged: (value) {
-              if (value == null || _isPlacingOrder) return;
-
-              setState(() {
-                _paymentMethod = value;
-
-                if (value == 'Cash') {
-                  _paymentReceipt = null;
-                  _receiptBytes = null;
-                }
-              });
-            },
-            child: const Column(
-              children: [
-                RadioListTile<String>(
-                  title: Text('Cash'),
-                  subtitle: Text('Pay during collection'),
-                  value: 'Cash',
+          groupValue: _paymentMethod,
+          onChanged: (value) {
+            if (value == null || _isPlacingOrder) return;
+            setState(() {
+              _paymentMethod = value;
+              if (value == 'Cash') {
+                _paymentReceipt = null;
+                _receiptBytes = null;
+              }
+          });
+          },
+          child: Column(
+          children: [
+              RadioListTile<String>(
+                title: const Text('Cash'),
+                subtitle: Text(
+                  _deliveryMethod == 'Delivery'
+                  ? 'Pay cash on delivery'
+                  : 'Pay during collection',
                 ),
-                RadioListTile<String>(
-                  title: Text('QR Payment'),
-                  subtitle: Text('Pay before collection'),
-                  value: 'QR Payment',
-                ),
-              ],
-            ),
+                value: 'Cash',
           ),
-
-        // Doorstep delivery (QR only)
-        if (_deliveryMethod == 'Delivery')
-          const ListTile(
-            leading: Icon(Icons.qr_code),
-            title: Text('QR Payment'),
-            subtitle: Text('Required for doorstep delivery'),
+          RadioListTile<String>(
+            title: const Text('QR Payment'),
+            subtitle: Text(
+              _deliveryMethod == 'Delivery'
+              ? 'Pay before delivery'
+              : 'Pay before collection',
+          ),
+          value: 'QR Payment',
+          ),
+          ],
+          ),
           ),
 
         // QR payment section
@@ -628,7 +626,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final total = cart.totalAmount + _currentDeliveryFee;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Checkout')),
+      appBar: const KerepekHubAppBar(screenName: 'Checkout'),
       body: cart.items.isEmpty
           ? const Center(child: Text('Your cart is empty.'))
           : AbsorbPointer(
@@ -697,12 +695,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
                           setState(() {
                             _deliveryMethod = value;
-                            _paymentMethod = value == 'Delivery'
-                                ? 'QR Payment'
-                                : 'Cash';
-
-                            _paymentReceipt = null;
-                            _receiptBytes = null;
                           });
                         },
 
