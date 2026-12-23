@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/customer_service.dart';
 import 'customer_detail_screen.dart';
+import '../../widgets/kerepekhub_app_bar.dart';
 
 class CustomerListScreen extends StatefulWidget {
   const CustomerListScreen({super.key});
@@ -30,9 +31,8 @@ class _CustomerListScreenState extends State<CustomerListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: const Text('Customers'),
+      appBar: const KerepekHubAppBar(
+        screenName: 'Customers',
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,

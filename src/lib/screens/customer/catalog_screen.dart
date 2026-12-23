@@ -7,6 +7,7 @@ import 'cart/cart_screen.dart';
 import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
 
+import '../../widgets/kerepekhub_app_bar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CatalogScreen extends StatefulWidget {
@@ -112,33 +113,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0.5,
+      appBar: KerepekHubAppBar(
+        screenName: 'Menu',
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF222222)),
           onPressed: () => Navigator.maybePop(context),
-        ),
-        titleSpacing: 0,
-        // KerepekHub's logo
-        title: Row(
-          children: [
-            Image.asset(
-              'assets/images/kerepekhub_logo_font.png',
-              height: 24,
-              fit: BoxFit.contain,
-            ),
-            const SizedBox(width: 6),
-            const Text(
-              'Menu',
-              style: TextStyle(
-                color: Color(0xFF222222),
-                fontWeight: FontWeight.w600,
-                fontSize: 16,
-              ),
-            ),
-          ],
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
