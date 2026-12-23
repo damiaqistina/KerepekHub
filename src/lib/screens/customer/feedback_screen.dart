@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/feedback_model.dart';
 import '../../providers/feedback_provider.dart';
+import '../../providers/order_provider.dart';
+import '../../widgets/kerepekhub_app_bar.dart';
 
 class FeedbackScreen extends StatefulWidget {
   final String? initialOrderId;
@@ -20,9 +22,39 @@ class FeedbackScreen extends StatefulWidget {
 
 class _FeedbackScreenState extends State<FeedbackScreen> {
   int _selectedRating = 0;
-  DeliveredOrder? _selectedOrder;
+  String? _selectedOrderId;
   bool _isAnonymous = false;
+  String? _registeredName;
   final TextEditingController _commentController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.isOwner) {
+      _loadRegisteredCustomerName();
+    }
+  }
+
+  Future<void> _loadRegisteredCustomerName() async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+      final profile = await Supabase.instance.client
+          .from('profiles')
+          .select('first_name, last_name')
+          .eq('id', user.id)
+          .maybeSingle();
+      final fullName =
+          '${profile?['first_name'] ?? ''} ${profile?['last_name'] ?? ''}'
+              .trim();
+      if (!mounted) return;
+      setState(() {
+        _registeredName = fullName.isNotEmpty ? fullName : user.email;
+      });
+    } catch (_) {
+      // Fall back to order customer name if profile lookup fails
+    }
+  }
 
   @override
   void dispose() {
@@ -30,11 +62,47 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     super.dispose();
   }
 
+  List<DeliveredOrder> _getEligibleOrders(
+    FeedbackProvider feedbackProvider,
+    OrderProvider orderProvider,
+  ) {
+    final deliveredFromOrders = orderProvider.orders
+        .where((o) =>
+            o.orderStatus.toLowerCase().contains('deliver') ||
+            o.orderStatus.toLowerCase().contains('collected'))
+        .where((o) => !feedbackProvider.isOrderReviewed(o.orderId))
+        .where((o) {
+          if (_registeredName == null || _registeredName!.isEmpty) return true;
+          return o.customerName.toLowerCase() ==
+              _registeredName!.toLowerCase();
+        })
+        .map(
+          (o) => DeliveredOrder(
+            orderID: o.orderId,
+            custName: _registeredName ?? o.customerName,
+            itemsSummary: o.items
+                .map((i) => '${i.quantity}x ${i.product.name} (${i.selectedSize})')
+                .toList(),
+            totalMyr: o.total,
+            date: o.orderDate,
+            isReviewed: false,
+          ),
+        )
+        .toList();
+
+    final seenIds = deliveredFromOrders.map((e) => e.orderID).toSet();
+    final fromProvider = feedbackProvider.eligibleOrders
+        .where((o) => !seenIds.contains(o.orderID))
+        .toList();
+
+    return [...deliveredFromOrders, ...fromProvider];
+  }
+
   void _handleSubmit(FeedbackProvider provider, DeliveredOrder targetOrder) {
     if (_selectedRating < 1 || _selectedRating > 5) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please select a star rating (1–5) before submitting.'),
+          content: Text('Please select a star rating (1-5) before submitting.'),
           duration: Duration(seconds: 2),
         ),
       );
@@ -56,10 +124,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       rating: _selectedRating,
       comment: _commentController.text,
       isAnonymous: _isAnonymous,
+      registeredCustomerName: _registeredName,
     );
 
     setState(() {
-      _selectedOrder = null;
+      _selectedOrderId = null;
       _selectedRating = 0;
       _commentController.clear();
       _isAnonymous = false;
@@ -73,12 +142,12 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     );
   }
 
-  Widget _buildRatingBadge(FeedbackProvider feedbackProvider, int reviewCount) {
+  Widget _buildRatingBadge(
+    FeedbackProvider feedbackProvider,
+    int reviewCount,
+  ) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 5,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: const Color(0xFFF5F5F5),
         borderRadius: BorderRadius.circular(6),
@@ -87,11 +156,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.star,
-            color: Color(0xFFF4C430),
-            size: 16,
-          ),
+          const Icon(Icons.star, color: Color(0xFFF4C430), size: 16),
           const SizedBox(width: 4),
           Text(
             '${feedbackProvider.averageRating.toStringAsFixed(1)} ($reviewCount)',
@@ -109,63 +174,30 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   @override
   Widget build(BuildContext context) {
     final feedbackProvider = context.watch<FeedbackProvider>();
-    final eligibleOrders = feedbackProvider.eligibleOrders;
+    final orderProvider = context.watch<OrderProvider>();
+    final eligibleOrders = _getEligibleOrders(feedbackProvider, orderProvider);
     final reviews = feedbackProvider.reviews;
     final hasEligible = eligibleOrders.isNotEmpty;
 
     if (!widget.isOwner &&
         hasEligible &&
-        (_selectedOrder == null || !eligibleOrders.contains(_selectedOrder))) {
-      if (widget.initialOrderId != null) {
-        _selectedOrder = eligibleOrders.firstWhere(
-          (o) => o.orderID == widget.initialOrderId,
-          orElse: () => eligibleOrders.first,
-        );
+        (_selectedOrderId == null ||
+            !eligibleOrders.any((o) => o.orderID == _selectedOrderId))) {
+      if (widget.initialOrderId != null &&
+          eligibleOrders.any((o) => o.orderID == widget.initialOrderId)) {
+        _selectedOrderId = widget.initialOrderId;
       } else {
-        _selectedOrder = eligibleOrders.first;
+        _selectedOrderId = eligibleOrders.first.orderID;
       }
     }
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0.5,
+      appBar: KerepekHubAppBar(
+        screenName: 'Reviews',
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF222222)),
           onPressed: () => Navigator.maybePop(context),
-        ),
-        titleSpacing: 0,
-        title: Row(
-          children: [
-            Image.asset(
-              'assets/images/kerepekhub_logo_font.png',
-              height: 24,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const Text(
-                'KerepekHub',
-                style: TextStyle(
-                  color: Color(0xFF222222),
-                  fontWeight: FontWeight.w700,
-                  fontSize: 18,
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            const Text(
-              'Reviews',
-              style: TextStyle(
-                color: Color(0xFF222222),
-                fontWeight: FontWeight.w600,
-                fontSize: 16,
-              ),
-            ),
-          ],
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: const Color(0xFFEEEEEE), height: 1),
         ),
       ),
       body: SingleChildScrollView(
@@ -219,8 +251,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      DropdownButtonFormField<DeliveredOrder>(
-                        initialValue: _selectedOrder,
+                      DropdownButtonFormField<String>(
+                        initialValue: _selectedOrderId,
                         isExpanded: true,
                         decoration: InputDecoration(
                           contentPadding: const EdgeInsets.symmetric(
@@ -242,8 +274,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           ),
                         ),
                         items: eligibleOrders.map((order) {
-                          return DropdownMenuItem(
-                            value: order,
+                          return DropdownMenuItem<String>(
+                            value: order.orderID,
                             child: Text(
                               '${order.orderID} • ${order.itemsSummary.join(', ')}',
                               overflow: TextOverflow.ellipsis,
@@ -254,7 +286,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                             ),
                           );
                         }).toList(),
-                        onChanged: (val) => setState(() => _selectedOrder = val),
+                        onChanged: (val) =>
+                            setState(() => _selectedOrderId = val),
                       ),
                     ],
                     const SizedBox(height: 12),
@@ -277,7 +310,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                                 : const Color(0xFF888888),
                           ),
                           onPressed: hasEligible
-                              ? () => setState(() => _selectedRating = starValue)
+                              ? () =>
+                                  setState(() => _selectedRating = starValue)
                               : null,
                         );
                       }),
@@ -285,11 +319,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     const SizedBox(height: 8),
                     Builder(
                       builder: (context) {
-                        final int charCount = _commentController.text
-                            .trim()
-                            .length;
+                        final int charCount =
+                            _commentController.text.trim().length;
                         final bool isOverLimit = charCount > 500;
-
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
@@ -367,8 +399,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                               activeColor: const Color(0xFF222222),
                               onChanged: hasEligible
                                   ? (val) => setState(
-                                      () => _isAnonymous = val ?? false,
-                                    )
+                                        () => _isAnonymous = val ?? false,
+                                      )
                                   : null,
                             ),
                           ),
@@ -400,9 +432,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                           ),
                           elevation: 0,
                         ),
-                        onPressed: hasEligible && _selectedOrder != null
-                            ? () =>
-                                  _handleSubmit(feedbackProvider, _selectedOrder!)
+                        onPressed: hasEligible && _selectedOrderId != null
+                            ? () {
+                                final targetOrder = eligibleOrders.firstWhere(
+                                  (o) => o.orderID == _selectedOrderId,
+                                );
+                                _handleSubmit(feedbackProvider, targetOrder);
+                              }
                             : null,
                         child: const Text(
                           'Submit Feedback',

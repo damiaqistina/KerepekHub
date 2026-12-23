@@ -11,6 +11,7 @@ class AuthRepository {
     required String firstName,
     required String lastName,
     required String email,
+    required String phone,
     required String password,
   }) async {
     final AuthResponse response = await _client.auth.signUp(
@@ -19,16 +20,18 @@ class AuthRepository {
       data: <String, dynamic>{
         'first_name': firstName.trim(),
         'last_name': lastName.trim(),
+        'phone': phone.trim(),
         'role': 'customer',
       },
     );
 
     final String? userId = response.user?.id;
-    if (userId != null) {
+    if (userId != null && response.session != null) {
       await _client.from('profiles').upsert(<String, dynamic>{
         'id': userId,
         'first_name': firstName.trim(),
         'last_name': lastName.trim(),
+        'phone': phone.trim(),
         'role': 'customer',
       });
     }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
+import '../../widgets/kerepekhub_app_bar.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final Product product;
@@ -39,19 +40,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'Product details',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF222222),
-          ),
-        ),
+      appBar: KerepekHubAppBar(
+        screenName: 'Product details',
       ),
-
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

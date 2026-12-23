@@ -13,6 +13,7 @@ import '../../../providers/notification_provider.dart';
 import '../../../providers/order_provider.dart';
 import 'confirmation_screen.dart';
 import 'location_picker_screen.dart';
+import '../../../widgets/kerepekhub_app_bar.dart'; 
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -119,8 +120,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
 
       if (!mounted || receipt == null) return;
-
-      final size = receipt.length();
 
       final bytes = await receipt.readAsBytes();
 
@@ -630,7 +629,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final total = cart.totalAmount + _currentDeliveryFee;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Checkout')),
+      appBar: const KerepekHubAppBar(screenName: 'Checkout'),
       body: cart.items.isEmpty
           ? const Center(child: Text('Your cart is empty.'))
           : AbsorbPointer(
@@ -699,12 +698,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
                           setState(() {
                             _deliveryMethod = value;
-                            _paymentMethod = value == 'Delivery'
-                                ? 'QR Payment'
-                                : 'Cash';
-
-                            _paymentReceipt = null;
-                            _receiptBytes = null;
                           });
                         },
 

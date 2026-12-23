@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../widgets/floating_notification_button.dart';
-import 'stock_product_management_screen.dart';
-import '../customer/feedback_screen.dart';
 import 'ai_analytics_screen.dart';
 import 'authentication.dart';
+import 'customer_list_screen.dart';
 import 'order_processing_screen.dart';
 import 'payment_verification_screen.dart';
-import 'customer_list_screen.dart';
+import 'stock_product_management_screen.dart';
+import '../customer/feedback_screen.dart';
 
 class OwnerHomeScreen extends StatefulWidget {
   const OwnerHomeScreen({super.key});
@@ -24,7 +25,6 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Automatically show a small AI Sales Insight popup on login
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _hasShownInsightPopup) return;
       _hasShownInsightPopup = true;
@@ -32,7 +32,72 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
     });
   }
 
-  void _showSalesInsightPopup() {
+  Future<Map<String, dynamic>> _loadLiveInsightSnapshot() async {
+    final client = Supabase.instance.client;
+    final results = await Future.wait([
+      client
+          .from('orders')
+          .select('total_amount, order_date')
+          .eq('payment_status', 'Verified'),
+      client.from('products').select('name, stock_count').lte('stock_count', 5),
+    ]);
+
+    final verifiedOrders = List<Map<String, dynamic>>.from(results[0] as List);
+    final lowStockItems = List<Map<String, dynamic>>.from(results[1] as List);
+
+    final now = DateTime.now();
+    final thisMonthOrders = verifiedOrders.where((o) {
+      final rawDate = o['order_date']?.toString();
+      if (rawDate == null) return false;
+      final parsed = DateTime.tryParse(rawDate)?.toLocal();
+      if (parsed == null) return false;
+      return parsed.year == now.year && parsed.month == now.month;
+    }).toList();
+
+    final displayOrders =
+        thisMonthOrders.isNotEmpty ? thisMonthOrders : verifiedOrders;
+    final orderCount = displayOrders.length;
+    final totalRevenue = displayOrders.fold<double>(
+      0.0,
+      (sum, o) => sum + ((o['total_amount'] as num?)?.toDouble() ?? 0.0),
+    );
+
+    final lowStockText = lowStockItems.isEmpty
+        ? 'All products have healthy stock levels.'
+        : 'Restock ${lowStockItems.take(3).map((p) => '${p['name']} (${p['stock_count']} left)').join(', ')}'
+            '${lowStockItems.length > 3 ? ' and ${lowStockItems.length - 3} more' : ''} before the weekend peak.';
+
+    return {
+      'periodLabel': thisMonthOrders.isNotEmpty
+          ? 'This Month Snapshot:'
+          : 'All Verified Orders Snapshot:',
+      'revenue': totalRevenue,
+      'orders': orderCount,
+      'lowStockCount': lowStockItems.length,
+      'message': lowStockText,
+    };
+  }
+
+  Future<void> _showSalesInsightPopup() async {
+    Map<String, dynamic> snapshot;
+    try {
+      snapshot = await _loadLiveInsightSnapshot();
+    } catch (_) {
+      snapshot = {
+        'periodLabel': 'Live Snapshot:',
+        'revenue': 0.0,
+        'orders': 0,
+        'lowStockCount': 0,
+        'message': 'Open Sales Insights to view your latest order and stock data.',
+      };
+    }
+
+    if (!mounted) return;
+
+    final revenue = snapshot['revenue'] as double;
+    final orders = snapshot['orders'] as int;
+    final lowStockCount = snapshot['lowStockCount'] as int;
+
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -74,9 +139,9 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'This Month Snapshot:',
-              style: TextStyle(
+            Text(
+              snapshot['periodLabel'] as String,
+              style: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: Color(0xFF555555),
@@ -90,27 +155,32 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: const Color(0xFFF4C430)),
               ),
-              child: const Column(
+              child: Column(
                 children: [
                   _InsightRow(
                     label: 'Verified Sales',
-                    value: 'RM1,120.00 (+18%)',
+                    value: 'RM${revenue.toStringAsFixed(2)}',
                   ),
-                  SizedBox(height: 6),
-                  _InsightRow(label: 'Verified Orders', value: '58 orders'),
-                  SizedBox(height: 6),
+                  const SizedBox(height: 6),
+                  _InsightRow(
+                    label: 'Verified Orders',
+                    value: '$orders order${orders == 1 ? '' : 's'}',
+                  ),
+                  const SizedBox(height: 6),
                   _InsightRow(
                     label: 'Low / Out of Stock',
-                    value: '2 items',
-                    valueColor: Color(0xFFC62828),
+                    value: '$lowStockCount item${lowStockCount == 1 ? '' : 's'}',
+                    valueColor: lowStockCount > 0
+                        ? const Color(0xFFC62828)
+                        : const Color(0xFF2E7D32),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Restock Popia Simpul (0 left) and Seaweed Spicy Cheese (5 left) before the weekend peak.',
-              style: TextStyle(
+            Text(
+              snapshot['message'] as String,
+              style: const TextStyle(
                 fontSize: 12.5,
                 height: 1.4,
                 color: Color(0xFF333333),
@@ -286,7 +356,7 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                   ],
                 ),
               ),
-            ),      
+            ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Text(

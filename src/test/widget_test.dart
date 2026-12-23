@@ -10,6 +10,7 @@ class _TestAuthRepository implements AuthRepository {
     required String firstName,
     required String lastName,
     required String email,
+    required String phone,
     required String password,
   }) async {}
 

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../models/product.dart';
+import '../../widgets/kerepekhub_app_bar.dart';
 import 'authentication.dart';
 
 enum _AiRequestState { success, insufficientData, apiError }
@@ -18,88 +21,165 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
   static const Color _dangerRed = Color(0xFFC62828);
 
   bool _isGenerating = false;
-  String _selectedPeriod = 'This Month';
+  bool _isLoadingStock = true;
+  String _selectedPeriod = 'All Verified';
   _AiRequestState _aiState = _AiRequestState.success;
+  List<Product> _products = [];
+  List<Map<String, dynamic>> _supabaseVerifiedOrders = [];
 
-// mock data for AI insights
-  final Map<String, Map<String, dynamic>?> _metricsByPeriod = {
-    'This Week': {
-      'revenue': 248.50,
-      'orders': 14,
-      'avgOrder': 17.75,
-      'lowStockCount': 2,
-      'summary':
-          'Seaweed Spicy Cheese and Crunchy Spicy Cheese drove 64% of weekly '
-          'sales. Restock Popia Simpul (0 left) and Seaweed Spicy Cheese (5 left) '
-          'before the weekend peak.',
-    },
-    'This Month': {
-      'revenue': 1120.00,
-      'orders': 58,
-      'avgOrder': 19.31,
-      'lowStockCount': 2,
-      'summary':
-          'Verified revenue is up 18% compared to last month. '
-          'Packet sizes account for 82% of units sold. '
-          'Prioritise promoting near best-before batches on the Menu page to reduce wastage.',
-    },
-    'Last Quarter': null,
-  };
+  static const List<String> _periods = ['All Verified', 'This Month'];
 
-  static const List<Map<String, dynamic>> _topProducts = [
-    {
-      'name': 'Crunchy Spicy Cheese',
-      'units': 46,
-      'revenue': 414.00,
-      'stock': 20,
-      'nearExpiry': false,
-    },
-    {
-      'name': 'Seaweed Spicy Cheese',
-      'units': 38,
-      'revenue': 361.00,
-      'stock': 5,
-      'nearExpiry': true,
-    },
-    {
-      'name': 'Crunchy Nestum Milk',
-      'units': 29,
-      'revenue': 261.00,
-      'stock': 15,
-      'nearExpiry': false,
-    },
-    {
-      'name': 'Seaweed Original',
-      'units': 18,
-      'revenue': 162.00,
-      'stock': 18,
-      'nearExpiry': false,
-    },
-    {
-      'name': 'Popia Simpul',
-      'units': 8,
-      'revenue': 80.00,
-      'stock': 0,
-      'nearExpiry': false,
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadLiveData();
+  }
 
-  Future<void> _fetchAiInsights({_AiRequestState? simulateState}) async {
+  Future<void> _loadLiveData() async {
+    setState(() => _isLoadingStock = true);
+    try {
+      final client = Supabase.instance.client;
+      final results = await Future.wait([
+        client.from('products').select(),
+        client
+            .from('orders')
+            .select(
+              'id, total_amount, payment_status, order_date, '
+              'order_items(product_id, quantity, unit_price, products(name))',
+            )
+            .eq('payment_status', 'Verified'),
+      ]);
+
+      if (!mounted) return;
+      final orders = List<Map<String, dynamic>>.from(results[1] as List);
+      setState(() {
+        _products = (results[0] as List)
+            .map((r) => Product.fromMap(r as Map<String, dynamic>))
+            .toList();
+        _supabaseVerifiedOrders = orders;
+        _aiState = orders.isEmpty
+            ? _AiRequestState.insufficientData
+            : _AiRequestState.success;
+        _isLoadingStock = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _aiState = _AiRequestState.apiError;
+          _isLoadingStock = false;
+        });
+      }
+    }
+  }
+
+  List<Map<String, dynamic>> _filteredOrders() {
+    if (_selectedPeriod == 'All Verified') {
+      return _supabaseVerifiedOrders;
+    }
+    final now = DateTime.now();
+    return _supabaseVerifiedOrders.where((o) {
+      final rawDate = o['order_date']?.toString();
+      if (rawDate == null) return false;
+      final parsed = DateTime.tryParse(rawDate)?.toLocal();
+      if (parsed == null) return false;
+      return parsed.year == now.year && parsed.month == now.month;
+    }).toList();
+  }
+
+  Map<String, dynamic> _computeRealAnalytics() {
+    final orders = _filteredOrders();
+
+    final double totalRevenue = orders.fold(
+      0.0,
+      (sum, o) => sum + ((o['total_amount'] as num?)?.toDouble() ?? 0.0),
+    );
+    final int orderCount = orders.length;
+    final double avgOrder = orderCount == 0 ? 0.0 : totalRevenue / orderCount;
+
+    final Map<String, Map<String, dynamic>> productSales = {};
+
+    for (final order in orders) {
+      final items = (order['order_items'] as List?) ?? [];
+      for (final item in items) {
+        final id = item['product_id'].toString();
+        final prod = item['products'] as Map<String, dynamic>?;
+        final name = (prod?['name'] as String?) ?? 'Product';
+        final qty = (item['quantity'] as num?)?.toInt() ?? 0;
+        final unitPrice = (item['unit_price'] as num?)?.toDouble() ?? 0.0;
+
+        productSales.putIfAbsent(
+          id,
+          () => {
+            'name': name,
+            'units': 0,
+            'revenue': 0.0,
+            'stock': 0,
+            'nearExpiry': false,
+          },
+        );
+        productSales[id]!['units'] =
+            (productSales[id]!['units'] as int) + qty;
+        productSales[id]!['revenue'] =
+            (productSales[id]!['revenue'] as double) + (qty * unitPrice);
+      }
+    }
+
+    // Merge live stock and expiry info from Supabase products
+    for (final p in _products) {
+      productSales.putIfAbsent(
+        p.id,
+        () => {
+          'name': p.name,
+          'units': 0,
+          'revenue': 0.0,
+          'stock': p.stockCount,
+          'nearExpiry': _isNearExpiry(p.bestBefore),
+        },
+      );
+      productSales[p.id]!['stock'] = p.stockCount;
+      productSales[p.id]!['nearExpiry'] = _isNearExpiry(p.bestBefore);
+    }
+
+    final topList = productSales.values.toList()
+      ..sort((a, b) => (b['units'] as int).compareTo(a['units'] as int));
+
+    final lowStock = _products.where((p) => p.stockCount <= 5).toList();
+    final bestSellerName =
+        topList.isNotEmpty && (topList.first['units'] as int) > 0
+            ? topList.first['name'] as String
+            : 'N/A';
+
+    final String summary = orderCount == 0
+        ? 'No verified orders yet. Verify customer payments to unlock live AI sales insights.'
+        : 'Based on $orderCount verified order(s) totaling RM${totalRevenue.toStringAsFixed(2)}, '
+            'your top-selling snack is $bestSellerName. '
+            '${lowStock.isEmpty ? "All products have healthy stock levels." : "Restock alert: ${lowStock.map((p) => "${p.name} (${p.stockCount} left)").join(", ")}."}';
+
+    return {
+      'revenue': totalRevenue,
+      'orders': orderCount,
+      'avgOrder': avgOrder,
+      'lowStockCount': lowStock.length,
+      'topProducts': topList,
+      'summary': summary,
+    };
+  }
+
+  bool _isNearExpiry(DateTime? bestBefore) {
+    if (bestBefore == null) return false;
+    final today = DateTime.now();
+    final diff = DateTime(bestBefore.year, bestBefore.month, bestBefore.day)
+        .difference(DateTime(today.year, today.month, today.day))
+        .inDays;
+    return diff >= 0 && diff <= 30;
+  }
+
+  Future<void> _fetchAiInsights() async {
     setState(() => _isGenerating = true);
-    await Future<void>.delayed(const Duration(milliseconds: 800));
+    await _loadLiveData();
     if (!mounted) return;
 
-    final hasSalesData = _metricsByPeriod[_selectedPeriod] != null;
-    setState(() {
-      _isGenerating = false;
-      if (simulateState != null) {
-        _aiState = simulateState;
-      } else {
-        _aiState = hasSalesData
-            ? _AiRequestState.success
-            : _AiRequestState.insufficientData;
-      }
-    });
+    setState(() => _isGenerating = false);
 
     if (_aiState == _AiRequestState.success) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -112,44 +192,71 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
   }
 
   PreferredSizeWidget _buildAppBar(BuildContext context) {
-    return AppBar(
-      backgroundColor: Colors.white,
-      elevation: 0,
-      scrolledUnderElevation: 0.5,
+    return KerepekHubAppBar(
+      screenName: 'AI Sales & Stock Insights',
       leading: IconButton(
         icon: const Icon(Icons.arrow_back, color: _brandCharcoal),
         onPressed: () => Navigator.maybePop(context),
       ),
-      titleSpacing: 0,
-      title: Row(
-        children: [
-          Image.asset(
-            'assets/images/kerepekhub_logo_font.png',
-            height: 24,
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Text(
-              'KerepekHub',
-              style: TextStyle(
-                color: _brandCharcoal,
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          const Text(
-            'AI Insights',
-            style: TextStyle(
-              color: _brandCharcoal,
-              fontWeight: FontWeight.w600,
-              fontSize: 16,
-            ),
-          ),
-        ],
+    );
+  }
+
+  Widget _buildSalesChart(List<Map<String, dynamic>> topProducts) {
+    final maxUnits = topProducts.isEmpty
+        ? 1
+        : topProducts
+            .map((p) => p['units'] as int)
+            .reduce((a, b) => a > b ? a : b)
+            .clamp(1, 999999);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFCCCCCC)),
       ),
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Container(color: const Color(0xFFEEEEEE), height: 1),
+      child: SizedBox(
+        height: 160,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: topProducts.take(5).map((p) {
+            final units = p['units'] as int;
+            final barHeight = (units / maxUnits) * 110.0;
+            final name = (p['name'] as String).split(' ').first;
+            return Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text(
+                    '$units',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: _brandCharcoal,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    width: 24,
+                    height: barHeight < 4 ? 4 : barHeight,
+                    decoration: BoxDecoration(
+                      color: _brandYellow,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    name,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10.5),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -157,7 +264,6 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
   @override
   Widget build(BuildContext context) {
     final paymentProvider = Provider.of<PaymentProvider>(context);
-
     if (!paymentProvider.ownerLogin) {
       return Scaffold(
         backgroundColor: Colors.white,
@@ -212,10 +318,11 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
       );
     }
 
-    final data = _metricsByPeriod[_selectedPeriod];
-    final int maxUnits = _topProducts.isEmpty
+    final data = _computeRealAnalytics();
+    final topProducts = data['topProducts'] as List<Map<String, dynamic>>;
+    final int maxUnits = topProducts.isEmpty
         ? 0
-        : _topProducts
+        : topProducts
             .map<int>((p) => p['units'] as int)
             .reduce((a, b) => a > b ? a : b);
 
@@ -230,7 +337,7 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: _metricsByPeriod.keys.map<Widget>((period) {
+                children: _periods.map<Widget>((period) {
                   final isSelected = _selectedPeriod == period;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -238,7 +345,8 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
                       onTap: () {
                         setState(() {
                           _selectedPeriod = period;
-                          _aiState = _metricsByPeriod[period] == null
+                          final count = _filteredOrders().length;
+                          _aiState = count == 0
                               ? _AiRequestState.insufficientData
                               : _AiRequestState.success;
                         });
@@ -278,10 +386,7 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
             const SizedBox(height: 8),
             const Text(
               'Verified paid orders only • Anonymized summary sent to AI (PDPA 2010)',
-              style: TextStyle(
-                fontSize: 11.5,
-                color: Color(0xFF555555),
-              ),
+              style: TextStyle(fontSize: 11.5, color: Color(0xFF555555)),
             ),
             const SizedBox(height: 14),
             _buildAiCard(data),
@@ -295,24 +400,10 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            if (data == null)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F5F5),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFDDDDDD)),
-                ),
-                child: const Text(
-                  'No sales data found for the selected period.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF555555),
-                  ),
-                ),
+            if (_isLoadingStock)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(child: CircularProgressIndicator()),
               )
             else ...[
               GridView.count(
@@ -325,7 +416,8 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
                 children: [
                   _KpiCard(
                     label: 'Verified Sales',
-                    value: 'RM${(data['revenue'] as double).toStringAsFixed(2)}',
+                    value:
+                        'RM${(data['revenue'] as double).toStringAsFixed(2)}',
                     accentColor: _successGreen,
                   ),
                   _KpiCard(
@@ -346,6 +438,19 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
                   ),
                 ],
               ),
+              if (topProducts.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                const Text(
+                  'Units Sold by Product',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: _brandCharcoal,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _buildSalesChart(topProducts),
+              ],
               const SizedBox(height: 22),
               const Text(
                 'Best-Selling Products',
@@ -356,92 +461,97 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              ..._topProducts.map<Widget>((product) {
-                final String name = product['name'] as String;
-                final int units = product['units'] as int;
-                final double revenue = product['revenue'] as double;
-                final int stock = product['stock'] as int;
-                final bool nearExpiry = product['nearExpiry'] as bool;
-                final double progress =
-                    maxUnits == 0 ? 0.0 : units / maxUnits;
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFEEEEEE)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              name,
+              if (topProducts.isEmpty)
+                const Text(
+                  'No product data available yet.',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF777777)),
+                )
+              else
+                ...topProducts.map<Widget>((product) {
+                  final String name = product['name'] as String;
+                  final int units = product['units'] as int;
+                  final double revenue = product['revenue'] as double;
+                  final int stock = product['stock'] as int;
+                  final bool nearExpiry = product['nearExpiry'] as bool;
+                  final double progress =
+                      maxUnits == 0 ? 0.0 : units / maxUnits;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFEEEEEE)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                name,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _brandCharcoal,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'RM${revenue.toStringAsFixed(2)}',
                               style: const TextStyle(
-                                fontSize: 13.5,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: _brandCharcoal,
                               ),
                             ),
-                          ),
-                          Text(
-                            'RM${revenue.toStringAsFixed(2)}',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: _brandCharcoal,
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 7,
+                            backgroundColor: const Color(0xFFF2F2F2),
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              _brandYellow,
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 7,
-                          backgroundColor: const Color(0xFFF2F2F2),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            _brandYellow,
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '$units units sold',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: Color(0xFF555555),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '$units units sold',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: Color(0xFF555555),
+                              ),
                             ),
-                          ),
-                          Text(
-                            stock == 0
-                                ? 'Out of stock'
-                                : nearExpiry
-                                    ? '$stock left • Near Best-Before'
-                                    : '$stock left in stock',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: (stock <= 5 || nearExpiry)
-                                  ? _dangerRed
-                                  : _successGreen,
+                            Text(
+                              stock == 0
+                                  ? 'Out of stock'
+                                  : nearExpiry
+                                      ? '$stock left • Near Best-Before'
+                                      : '$stock left in stock',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: (stock <= 5 || nearExpiry)
+                                    ? _dangerRed
+                                    : _successGreen,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              }),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                }),
             ],
           ],
         ),
@@ -449,7 +559,7 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
     );
   }
 
-  Widget _buildAiCard(Map<String, dynamic>? data) {
+  Widget _buildAiCard(Map<String, dynamic> data) {
     final isError = _aiState == _AiRequestState.apiError;
     final isInsufficient = _aiState == _AiRequestState.insufficientData;
 
@@ -458,6 +568,7 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
         : isInsufficient
             ? const Color(0xFFF5F5F5)
             : const Color(0xFFFFFBEA);
+
     final Color borderColor = isError
         ? _dangerRed
         : isInsufficient
@@ -465,11 +576,10 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
             : _brandYellow;
 
     final String message = isError
-        ? 'AI service is currently unavailable or timed out (>15s). Standard '
-            'sales summary below remains accessible.'
+        ? 'AI service is currently unavailable or timed out (>15s). Standard sales summary below remains accessible.'
         : isInsufficient
             ? 'Insufficient sales data for AI analysis in this period.'
-            : (data?['summary'] as String? ?? '');
+            : (data['summary'] as String? ?? '');
 
     return Container(
       width: double.infinity,
@@ -530,7 +640,7 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              onPressed: _isGenerating ? null : () => _fetchAiInsights(),
+              onPressed: _isGenerating ? null : _fetchAiInsights,
               icon: _isGenerating
                   ? const SizedBox(
                       width: 16,
