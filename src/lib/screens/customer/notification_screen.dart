@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/notification_provider.dart';
+import '../../widgets/kerepekhub_app_bar.dart';
 
 class CustomerNotificationsScreen extends StatelessWidget {
   const CustomerNotificationsScreen({super.key});
@@ -13,21 +14,8 @@ class CustomerNotificationsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF222222)),
-          onPressed: () => Navigator.maybePop(context),
-        ),
-        title: const Text(
-          'Notifications',
-          style: TextStyle(
-            color: Color(0xFF222222),
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+      appBar: KerepekHubAppBar(
+        screenName: 'Notifications',
         actions: [
           if (unread > 0)
             TextButton(

@@ -3,21 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'authentication.dart';
 import 'receipt_verification.dart';
+import '../../widgets/kerepekhub_app_bar.dart';
 
 const _ink = Color(0xFF222222);
-
-AppBar _kerepekAppBar(BuildContext context) => AppBar(
-      backgroundColor: Colors.white,
-      foregroundColor: _ink,
-      elevation: 0,
-      titleSpacing: 0,
-      title: Image.asset(
-        'assets/images/logo_kerepekhub.png',
-        height: 24,
-        fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => const Text('KerepekHub'),
-      ),
-    );
 
 class PaymentVerificationScreen extends StatefulWidget {
   const PaymentVerificationScreen({super.key});
@@ -40,25 +28,30 @@ class _PaymentVerificationScreenState
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<PaymentProvider>();
-    return Scaffold(backgroundColor: Colors.white,
-    appBar: _kerepekAppBar(context),
-    body: Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-    Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-      child: Row(
-      children: [
-    const Expanded(
-      child: Text('Payment verification', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: const KerepekHubAppBar(
+        screenName: 'Payment Verification',
       ),
-    ),
-    IconButton(
-      tooltip: 'Refresh payments',
-      onPressed: provider.isLoading ? null : provider.loadPayments,
-      icon: const Icon(Icons.refresh),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Payment verification',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
                 ),
-              ] ,
+                IconButton(
+                  tooltip: 'Refresh payments',
+                  onPressed: provider.isLoading ? null : provider.loadPayments,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
             ),
           ),
           Expanded(child: _paymentList(provider)),
@@ -74,29 +67,32 @@ class _PaymentVerificationScreenState
     if (provider.errorMessage != null) {
       return Center(
         child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(mainAxisSize: MainAxisSize.min,
-        children: [Text(provider.errorMessage!, textAlign: TextAlign.center),
-      const SizedBox(height: 12),
-      OutlinedButton(
-        onPressed: provider.loadPayments,
-        child: const Text('Try again'),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(provider.errorMessage!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: provider.loadPayments,
+                child: const Text('Try again'),
+              ),
+            ],
           ),
-        ],
-      ),
-    ),
-  );
-}
+        ),
+      );
+    }
     if (!provider.ownerLogin) {
       return const Center(
         child: Padding(
-        padding: EdgeInsets.all(24),
-        child: Text('Access denied. Please sign in with an authorised business owner account.',
-        textAlign: TextAlign.center,
-      ),
-    ),
-  );
-}
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Access denied. Please sign in with an authorised business owner account.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
 
     final payments = provider.payments;
     return RefreshIndicator(
@@ -335,8 +331,10 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
     if (payment.isReceiptCorrupted || payment.receiptURL.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(16),
-        child: Text('No readable receipt is available.',
-            style: TextStyle(color: Colors.red)),
+        child: Text(
+          'No readable receipt is available.',
+          style: TextStyle(color: Colors.red),
+        ),
       );
     }
 
@@ -378,11 +376,15 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
         if (snapshot.hasError || !snapshot.hasData) {
           return Column(
             children: [
-              const Text('Unable to load receipt.', style: TextStyle(color: Colors.red)),
+              const Text(
+                'Unable to load receipt.',
+                style: TextStyle(color: Colors.red),
+              ),
               TextButton(
                 onPressed: () {
                   setState(() {
-                    _imageUrl = context.read<PaymentProvider>().getReceiptUrl(payment);
+                    _imageUrl =
+                        context.read<PaymentProvider>().getReceiptUrl(payment);
                   });
                 },
                 child: const Text('Try again'),
@@ -399,8 +401,10 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
             fit: BoxFit.contain,
             errorBuilder: (_, _, _) => const Padding(
               padding: EdgeInsets.all(24),
-              child: Text('Receipt could not be displayed.',
-                  style: TextStyle(color: Colors.red)),
+              child: Text(
+                'Receipt could not be displayed.',
+                style: TextStyle(color: Colors.red),
+              ),
             ),
           ),
         );
@@ -415,89 +419,102 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
             (!payment.isReceiptCorrupted && payment.receiptURL.isNotEmpty));
 
     return Scaffold(
-    backgroundColor: Colors.white,
-    appBar: _kerepekAppBar(context),
+      backgroundColor: Colors.white,
+      appBar: const KerepekHubAppBar(
+        screenName: 'Payment Verification',
+      ),
       body: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-        Text('Verify payment · ${payment.displayOrderID}',
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-          ),
-        const SizedBox(height: 14),
-        Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-        color: const Color(0xFFF2F2F2),
-        borderRadius: BorderRadius.circular(8),
-        ),
+        padding: const EdgeInsets.all(16),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-        Text('Customer: ${payment.customerName}',
-        style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        Text('Expected total: RM ${payment.amount.toStringAsFixed(2)}',
-        style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        Text('Delivery method: ${payment.deliveryMethod}'),
-        Text('Payment method: ${payment.paymentMethod}'),
-        Text('Order status: ${payment.orderStatus}'),
-        const SizedBox(height: 8),
-          _Status(status: payment.paymentStatus),
-        if (payment.rejectReason.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        Text('Reason: ${payment.rejectReason}',
-          style: const TextStyle(color: Colors.red)),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Verify payment · ${payment.displayOrderID}',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF2F2F2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Customer: ${payment.customerName}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Expected total: RM ${payment.amount.toStringAsFixed(2)}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  Text('Delivery method: ${payment.deliveryMethod}'),
+                  Text('Payment method: ${payment.paymentMethod}'),
+                  Text('Order status: ${payment.orderStatus}'),
+                  const SizedBox(height: 8),
+                  _Status(status: payment.paymentStatus),
+                  if (payment.rejectReason.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Reason: ${payment.rejectReason}',
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              payment.isCash ? 'Cash payment' : 'Uploaded payment receipt',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            _receiptViewer(),
           ],
-        ],
-      ),
-    ),
-      const SizedBox(height: 16),
-      Text(payment.isCash ? 'Cash payment' : 'Uploaded payment receipt',
-      style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        _receiptViewer(),
-        ],
-      ),
-    ),
-    bottomNavigationBar: payment.isPending
-    ? SafeArea(
-      child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-      child: Row(
-      children: [
-        if (!payment.isCash) ...[
-      Expanded(
-        child: OutlinedButton(
-        onPressed: _busy ? null : _reject,
-        child: const Text('Reject'),
         ),
       ),
-        const SizedBox(width: 12),
-      ],
-        Expanded(
-          child: ElevatedButton(
-          style: ElevatedButton.styleFrom(
-          backgroundColor: _ink,
-          foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(48),
-          ),
-          onPressed: _busy || !canVerify ? null : _verify,
-          child: Text(
-          _busy ? 'Updating...' : payment.isCash
-            ? 'Confirm cash received'
-            : 'Verify',
+      bottomNavigationBar: payment.isPending
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                child: Row(
+                  children: [
+                    if (!payment.isCash) ...[
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _busy ? null : _reject,
+                          child: const Text('Reject'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _ink,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        onPressed: _busy || !canVerify ? null : _verify,
+                        child: Text(
+                          _busy
+                              ? 'Updating...'
+                              : payment.isCash
+                                  ? 'Confirm cash received'
+                                  : 'Verify',
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        )
-      : null,
+              ),
+            )
+          : null,
     );
   }
 }
@@ -537,13 +554,15 @@ class _RejectReasonDialogState extends State<_RejectReasonDialog> {
               initialValue: _reason,
               isExpanded: true,
               items: _reasons
-                  .map((reason) =>
-                      DropdownMenuItem(value: reason, child: Text(reason)))
+                  .map(
+                    (reason) =>
+                        DropdownMenuItem(value: reason, child: Text(reason)),
+                  )
                   .toList(),
               onChanged: (value) {
                 setState(() {
-                _reason = value ?? '';
-                _error = null;
+                  _reason = value ?? '';
+                  _error = null;
                 });
               },
             ),
@@ -566,9 +585,8 @@ class _RejectReasonDialogState extends State<_RejectReasonDialog> {
           ),
           ElevatedButton(
             onPressed: () {
-              final reason = _reason == 'Other'
-                  ? _controller.text.trim()
-                  : _reason;
+              final reason =
+                  _reason == 'Other' ? _controller.text.trim() : _reason;
               if (reason.isEmpty) {
                 setState(() => _error = 'Please enter a reason.');
                 return;

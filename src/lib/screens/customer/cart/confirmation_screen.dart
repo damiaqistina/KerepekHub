@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../models/order_model.dart';
 import '../order_tracking_screen.dart';
 import '../../../providers/cart_provider.dart';
+import '../../../widgets/kerepekhub_app_bar.dart';
 
 class ConfirmationScreen extends StatelessWidget {
   final String customerName;
@@ -27,10 +28,7 @@ class ConfirmationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Order Confirmation'),
-        automaticallyImplyLeading: false,
-      ),
+      appBar: const KerepekHubAppBar(screenName: 'Order Confirmation'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
