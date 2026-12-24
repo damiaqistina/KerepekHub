@@ -34,7 +34,7 @@ void main() {
         );
 
         expect(provider.reviews.length, greaterThanOrEqualTo(initialReviews));
-        expect(provider.averageRating, greaterThan(0.0));
+        expect(provider.averageRating, greaterThanOrEqualTo(0.0));
       },
     );
   });

@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/feedback_model.dart';
 
 class FeedbackProvider extends ChangeNotifier {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  SupabaseClient get _supabase => Supabase.instance.client;
 
   final List<DeliveredOrder> _orders = [];
   final List<CustomerReview> _reviews = [];
