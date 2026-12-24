@@ -30,9 +30,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   @override
   void initState() {
     super.initState();
-    if (!widget.isOwner) {
-      _loadRegisteredCustomerName();
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context
+          .read<FeedbackProvider>()
+          .loadFeedbackData(isOwner: widget.isOwner);
+      if (!widget.isOwner) {
+        _loadRegisteredCustomerName();
+      }
+    });
   }
 
   Future<void> _loadRegisteredCustomerName() async {
@@ -66,11 +72,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     FeedbackProvider feedbackProvider,
     OrderProvider orderProvider,
   ) {
+    final fromSupabase = feedbackProvider.eligibleOrders;
+    final seenIds = fromSupabase.map((e) => e.orderID).toSet();
+
     final deliveredFromOrders = orderProvider.orders
         .where((o) =>
             o.orderStatus.toLowerCase().contains('deliver') ||
             o.orderStatus.toLowerCase().contains('collected'))
         .where((o) => !feedbackProvider.isOrderReviewed(o.orderId))
+        .where((o) => !seenIds.contains(o.orderId))
         .where((o) {
           if (_registeredName == null || _registeredName!.isEmpty) return true;
           return o.customerName.toLowerCase() ==
@@ -81,7 +91,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             orderID: o.orderId,
             custName: _registeredName ?? o.customerName,
             itemsSummary: o.items
-                .map((i) => '${i.quantity}x ${i.product.name} (${i.selectedSize})')
+                .map((i) =>
+                    '${i.quantity}x ${i.product.name} (${i.selectedSize})')
                 .toList(),
             totalMyr: o.total,
             date: o.orderDate,
@@ -90,15 +101,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         )
         .toList();
 
-    final seenIds = deliveredFromOrders.map((e) => e.orderID).toSet();
-    final fromProvider = feedbackProvider.eligibleOrders
-        .where((o) => !seenIds.contains(o.orderID))
-        .toList();
-
-    return [...deliveredFromOrders, ...fromProvider];
+    return [...fromSupabase, ...deliveredFromOrders];
   }
 
-  void _handleSubmit(FeedbackProvider provider, DeliveredOrder targetOrder) {
+  Future<void> _handleSubmit(
+    FeedbackProvider provider,
+    DeliveredOrder targetOrder,
+  ) async {
     if (_selectedRating < 1 || _selectedRating > 5) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -119,13 +128,27 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       return;
     }
 
-    provider.submitReview(
+    final ok = await provider.submitReview(
       order: targetOrder,
       rating: _selectedRating,
       comment: _commentController.text,
       isAnonymous: _isAnonymous,
       registeredCustomerName: _registeredName,
     );
+
+    if (!mounted) return;
+
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            provider.errorMessage ?? 'Failed to submit review. Please try again.',
+          ),
+          backgroundColor: const Color(0xFFC62828),
+        ),
+      );
+      return;
+    }
 
     setState(() {
       _selectedOrderId = null;
@@ -199,360 +222,437 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           icon: const Icon(Icons.arrow_back, color: Color(0xFF222222)),
           onPressed: () => Navigator.maybePop(context),
         ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Customer review submission form (hidden for Owner)
-            if (!widget.isOwner) ...[
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Rate your order',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF222222),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh reviews',
+            onPressed: feedbackProvider.isLoading
+                ? null
+                : () => feedbackProvider.loadFeedbackData(
+                      isOwner: widget.isOwner,
                     ),
-                  ),
-                  _buildRatingBadge(feedbackProvider, reviews.length),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFCCCCCC)),
-                ),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: feedbackProvider.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: () =>
+                  feedbackProvider.loadFeedbackData(isOwner: widget.isOwner),
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (!hasEligible)
-                      const Text(
-                        'All delivered orders have been reviewed. Thank you!',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF2E9E5B),
+                    if (feedbackProvider.errorMessage != null) ...[
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF5F5),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFE53935)),
                         ),
-                      )
-                    else ...[
-                      const Text(
-                        'Select delivered order',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF555555),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      DropdownButtonFormField<String>(
-                        initialValue: _selectedOrderId,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFCCCCCC),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(
-                              color: Color(0xFF222222),
-                              width: 1.2,
-                            ),
+                        child: Text(
+                          feedbackProvider.errorMessage!,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFFC62828),
                           ),
                         ),
-                        items: eligibleOrders.map((order) {
-                          return DropdownMenuItem<String>(
-                            value: order.orderID,
-                            child: Text(
-                              '${order.orderID} • ${order.itemsSummary.join(', ')}',
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF222222),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (val) =>
-                            setState(() => _selectedOrderId = val),
                       ),
                     ],
-                    const SizedBox(height: 12),
-                    Row(
-                      children: List.generate(5, (index) {
-                        final starValue = index + 1;
-                        return IconButton(
-                          iconSize: 32,
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          padding: EdgeInsets.zero,
-                          icon: Icon(
-                            starValue <= _selectedRating
-                                ? Icons.star
-                                : Icons.star_border,
-                            color: starValue <= _selectedRating
-                                ? const Color(0xFFF4C430)
-                                : const Color(0xFF888888),
-                          ),
-                          onPressed: hasEligible
-                              ? () =>
-                                  setState(() => _selectedRating = starValue)
-                              : null,
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: 8),
-                    Builder(
-                      builder: (context) {
-                        final int charCount =
-                            _commentController.text.trim().length;
-                        final bool isOverLimit = charCount > 500;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            TextField(
-                              controller: _commentController,
-                              enabled: hasEligible,
-                              maxLines: 3,
-                              onChanged: (_) => setState(() {}),
-                              style: const TextStyle(fontSize: 13.5),
-                              decoration: InputDecoration(
-                                hintText:
-                                    'Share your feedback for your order (optional)...',
-                                hintStyle: const TextStyle(
-                                  color: Color(0xFF888888),
-                                  fontSize: 13,
-                                ),
-                                contentPadding: const EdgeInsets.all(12),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  borderSide: BorderSide(
-                                    color: isOverLimit
-                                        ? const Color(0xFFE53935)
-                                        : const Color(0xFFCCCCCC),
-                                    width: isOverLimit ? 1.4 : 1.0,
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  borderSide: BorderSide(
-                                    color: isOverLimit
-                                        ? const Color(0xFFE53935)
-                                        : const Color(0xFF222222),
-                                    width: 1.4,
-                                  ),
-                                ),
-                                disabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFFEEEEEE),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '$charCount/500',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: isOverLimit
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                                color: isOverLimit
-                                    ? const Color(0xFFE53935)
-                                    : const Color(0xFF777777),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    // Post Anonymously
-                    InkWell(
-                      onTap: hasEligible
-                          ? () => setState(() => _isAnonymous = !_isAnonymous)
-                          : null,
-                      borderRadius: BorderRadius.circular(6),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 24,
-                            height: 48,
-                            child: Checkbox(
-                              value: _isAnonymous,
-                              activeColor: const Color(0xFF222222),
-                              onChanged: hasEligible
-                                  ? (val) => setState(
-                                        () => _isAnonymous = val ?? false,
-                                      )
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Post anonymously',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: hasEligible
-                                  ? const Color(0xFF333333)
-                                  : const Color(0xFF999999),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF222222),
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: const Color(0xFFCCCCCC),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          elevation: 0,
-                        ),
-                        onPressed: hasEligible && _selectedOrderId != null
-                            ? () {
-                                final targetOrder = eligibleOrders.firstWhere(
-                                  (o) => o.orderID == _selectedOrderId,
-                                );
-                                _handleSubmit(feedbackProvider, targetOrder);
-                              }
-                            : null,
-                        child: const Text(
-                          'Submit Feedback',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 22),
-            ],
 
-            // Header row for reviews (shows overall rating badge here for Owner)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Recent Shop Reviews',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF222222),
-                  ),
-                ),
-                if (widget.isOwner)
-                  _buildRatingBadge(feedbackProvider, reviews.length),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: reviews.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final rev = reviews[index];
-                return Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFEEEEEE)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                    // Customer review submission form (hidden for Owner)
+                    if (!widget.isOwner) ...[
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            rev.custName,
-                            style: const TextStyle(
-                              fontSize: 13.5,
+                          const Text(
+                            'Rate your order',
+                            style: TextStyle(
+                              fontSize: 17,
                               fontWeight: FontWeight.w700,
                               color: Color(0xFF222222),
                             ),
                           ),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.star,
-                                color: Color(0xFFF4C430),
-                                size: 16,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                '${rev.rating}/5',
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF222222),
-                                ),
-                              ),
-                            ],
-                          ),
+                          _buildRatingBadge(feedbackProvider, reviews.length),
                         ],
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        rev.itemsOrdered,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF2E9E5B),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFCCCCCC)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (!hasEligible)
+                              const Text(
+                                'All delivered orders have been reviewed. Thank you!',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF2E9E5B),
+                                ),
+                              )
+                            else ...[
+                              const Text(
+                                'Select delivered order',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF555555),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              DropdownButtonFormField<String>(
+                                initialValue: _selectedOrderId,
+                                isExpanded: true,
+                                decoration: InputDecoration(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: const BorderSide(
+                                      color: Color(0xFFCCCCCC),
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: const BorderSide(
+                                      color: Color(0xFF222222),
+                                      width: 1.2,
+                                    ),
+                                  ),
+                                ),
+                                items: eligibleOrders.map((order) {
+                                  return DropdownMenuItem<String>(
+                                    value: order.orderID,
+                                    child: Text(
+                                      '${order.orderID} • ${order.itemsSummary.join(', ')}',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: Color(0xFF222222),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (val) =>
+                                    setState(() => _selectedOrderId = val),
+                              ),
+                            ],
+                            const SizedBox(height: 12),
+                            Row(
+                              children: List.generate(5, (index) {
+                                final starValue = index + 1;
+                                return IconButton(
+                                  iconSize: 32,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  icon: Icon(
+                                    starValue <= _selectedRating
+                                        ? Icons.star
+                                        : Icons.star_border,
+                                    color: starValue <= _selectedRating
+                                        ? const Color(0xFFF4C430)
+                                        : const Color(0xFF888888),
+                                  ),
+                                  onPressed: hasEligible
+                                      ? () => setState(
+                                            () => _selectedRating = starValue,
+                                          )
+                                      : null,
+                                );
+                              }),
+                            ),
+                            const SizedBox(height: 8),
+                            Builder(
+                              builder: (context) {
+                                final int charCount =
+                                    _commentController.text.trim().length;
+                                final bool isOverLimit = charCount > 500;
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    TextField(
+                                      controller: _commentController,
+                                      enabled: hasEligible,
+                                      maxLines: 3,
+                                      onChanged: (_) => setState(() {}),
+                                      style: const TextStyle(fontSize: 13.5),
+                                      decoration: InputDecoration(
+                                        hintText:
+                                            'Share your feedback for your order (optional)...',
+                                        hintStyle: const TextStyle(
+                                          color: Color(0xFF888888),
+                                          fontSize: 13,
+                                        ),
+                                        contentPadding:
+                                            const EdgeInsets.all(12),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide: BorderSide(
+                                            color: isOverLimit
+                                                ? const Color(0xFFE53935)
+                                                : const Color(0xFFCCCCCC),
+                                            width: isOverLimit ? 1.4 : 1.0,
+                                          ),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide: BorderSide(
+                                            color: isOverLimit
+                                                ? const Color(0xFFE53935)
+                                                : const Color(0xFF222222),
+                                            width: 1.4,
+                                          ),
+                                        ),
+                                        disabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          borderSide: const BorderSide(
+                                            color: Color(0xFFEEEEEE),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '$charCount/500',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: isOverLimit
+                                            ? FontWeight.w700
+                                            : FontWeight.w400,
+                                        color: isOverLimit
+                                            ? const Color(0xFFE53935)
+                                            : const Color(0xFF777777),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                            InkWell(
+                              onTap: hasEligible
+                                  ? () => setState(
+                                        () => _isAnonymous = !_isAnonymous,
+                                      )
+                                  : null,
+                              borderRadius: BorderRadius.circular(6),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 24,
+                                    height: 48,
+                                    child: Checkbox(
+                                      value: _isAnonymous,
+                                      activeColor: const Color(0xFF222222),
+                                      onChanged: hasEligible
+                                          ? (val) => setState(
+                                                () =>
+                                                    _isAnonymous = val ?? false,
+                                              )
+                                          : null,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Post anonymously',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: hasEligible
+                                          ? const Color(0xFF333333)
+                                          : const Color(0xFF999999),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF222222),
+                                  foregroundColor: Colors.white,
+                                  disabledBackgroundColor:
+                                      const Color(0xFFCCCCCC),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  elevation: 0,
+                                ),
+                                onPressed: hasEligible &&
+                                        _selectedOrderId != null &&
+                                        !feedbackProvider.isSubmitting
+                                    ? () {
+                                        final targetOrder =
+                                            eligibleOrders.firstWhere(
+                                          (o) => o.orderID == _selectedOrderId,
+                                        );
+                                        _handleSubmit(
+                                          feedbackProvider,
+                                          targetOrder,
+                                        );
+                                      }
+                                    : null,
+                                child: feedbackProvider.isSubmitting
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Text(
+                                        'Submit Feedback',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        rev.comment,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF333333),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        rev.date,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF888888),
-                        ),
-                      ),
+                      const SizedBox(height: 22),
                     ],
-                  ),
-                );
-              },
+
+                    // Recent Shop Reviews header
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Recent Shop Reviews',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF222222),
+                          ),
+                        ),
+                        if (widget.isOwner)
+                          _buildRatingBadge(feedbackProvider, reviews.length),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (reviews.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Text(
+                          'No reviews yet. Be the first to review!',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: Color(0xFF777777),
+                          ),
+                        ),
+                      )
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: reviews.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final rev = reviews[index];
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(8),
+                              border:
+                                  Border.all(color: const Color(0xFFEEEEEE)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      rev.custName,
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF222222),
+                                      ),
+                                    ),
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.star,
+                                          color: Color(0xFFF4C430),
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          '${rev.rating}/5',
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF222222),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                if (rev.itemsOrdered.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    rev.itemsOrdered,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: Color(0xFF2E9E5B),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 6),
+                                Text(
+                                  rev.comment,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF333333),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  rev.date,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF888888),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ],
-        ),
-      ),
     );
   }
 }
