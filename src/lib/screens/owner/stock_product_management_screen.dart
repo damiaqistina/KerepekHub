@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/product.dart';
+import '../../widgets/kerepekhub_app_bar.dart';
 
 class StockProductManagementScreen extends StatefulWidget {
   const StockProductManagementScreen({super.key});
@@ -547,14 +548,8 @@ class _StockProductManagementScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: _charcoal,
-        elevation: 0,
-        title: const Text(
-          'Stock & Product Management',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-        ),
+      appBar: KerepekHubAppBar(
+        screenName: 'Stock Management',
         actions: [
           IconButton(
             tooltip: 'Refresh products',

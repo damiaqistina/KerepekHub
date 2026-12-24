@@ -48,7 +48,7 @@ class _OrderProcessingScreenState extends State<OrderProcessingScreen>
     if (!order.isPaymentVerified) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Payment must be verified before updating status (BR-05).'),
+          content: Text('Payment must be verified before updating status.'),
           backgroundColor: Color(0xFFC62828),
         ),
       );
