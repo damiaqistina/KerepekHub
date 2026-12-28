@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -22,6 +23,17 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   static const Color _brandYellow = Color(0xFFFFC107);
   static const Color _brandCharcoal = Color(0xFF222222);
 
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<OrderProvider>().loadCustomerOrders();
+      }
+    });
+  }
+
   String _formatStatusDate(OrderRecord order) {
     if (order.orderStatus == 'Delivered') {
       return 'Delivered on ${order.orderDate}';
@@ -35,7 +47,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
         title: const Text(
           'Order Again',
           style: TextStyle(fontWeight: FontWeight.bold),
@@ -71,6 +85,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                     lineItem.product,
                     selectedSize: lineItem.selectedSize,
                   );
+
                   if (ok) {
                     addedUnits++;
                   } else if (!unavailableItems.contains(
@@ -119,12 +134,15 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     );
   }
 
+  // Only Delivered and Collected orders can be reviewed.
   void _handleLeaveReview(BuildContext context, OrderRecord order) {
-    if (order.orderStatus != 'Delivered') {
+    final status = order.orderStatus.trim().toLowerCase();
+
+    if (status != 'delivered' && status != 'collected') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Reviews can only be submitted once your order is Delivered.',
+            'Reviews can only be submitted after your order is completed.',
           ),
           backgroundColor: Colors.orange,
         ),
@@ -211,7 +229,10 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                 children: [
                   const Text(
                     'Total',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                   Text(
                     'RM${order.total.toStringAsFixed(2)}',
@@ -255,9 +276,12 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final visibleOrders = context.watch<OrderProvider>().getOrdersByTab(
+    final orderProvider = context.watch<OrderProvider>();
+
+    final visibleOrders = orderProvider.getCustomerOrdersByTab(
       _selectedTab,
     );
+
     const tabs = ['Active', 'Completed', 'Cancelled'];
 
     return Scaffold(
@@ -267,8 +291,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: _brandCharcoal),
           tooltip: 'Back to Home',
-          onPressed:
-              widget.onBackToHomeTap ??
+          onPressed: widget.onBackToHomeTap ??
               () {
                 if (Navigator.canPop(context)) {
                   Navigator.pop(context);
@@ -278,13 +301,13 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       ),
       body: Column(
         children: [
-          // Top Status Tabs: Active | Completed | Cancelled
           Container(
             color: Colors.white,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
             child: Row(
               children: tabs.map((tab) {
                 final isSelected = _selectedTab == tab;
+
                 return Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -306,7 +329,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                         ),
-                        onPressed: () => setState(() => _selectedTab = tab),
+                        onPressed: () {
+                          setState(() => _selectedTab = tab);
+                        },
                         child: Text(
                           tab,
                           style: TextStyle(
@@ -323,227 +348,290 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
               }).toList(),
             ),
           ),
-
-          // Order History Cards
           Expanded(
-            child: visibleOrders.isEmpty
-                ? const Center(
-                    child: Text(
-                      'No order history is available.',
-                      style: TextStyle(color: Color(0xFF777777), fontSize: 14),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
-                    itemCount: visibleOrders.length,
-                    itemBuilder: (context, index) {
-                      final order = visibleOrders[index];
-                      final isCancelled = order.orderStatus == 'Cancelled';
-                      final isDelivered = order.orderStatus == 'Delivered';
+            child: _buildOrderContent(
+              orderProvider,
+              visibleOrders,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-                      return InkWell(
-                        onTap: () => _showOrderDetailsSheet(context, order),
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 14),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFE0E0E0)),
+  Widget _buildOrderContent(
+    OrderProvider orderProvider,
+    List<OrderRecord> visibleOrders,
+  ) {
+    if (orderProvider.isLoadingCustomerOrders) {
+      return const Center(
+        child: CircularProgressIndicator(
+          color: _brandCharcoal,
+        ),
+      );
+    }
+
+    if (orderProvider.customerOrdersError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.error_outline,
+                size: 40,
+                color: Colors.redAccent,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                orderProvider.customerOrdersError!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Color(0xFF777777),
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () {
+                  orderProvider.loadCustomerOrders();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _brandCharcoal,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Try Again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (visibleOrders.isEmpty) {
+      return const Center(
+        child: Text(
+          'No order history is available.',
+          style: TextStyle(
+            color: Color(0xFF777777),
+            fontSize: 14,
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+      itemCount: visibleOrders.length,
+      itemBuilder: (context, index) {
+        final order = visibleOrders[index];
+
+        final isCancelled =
+            order.orderStatus.toLowerCase().contains('cancel');
+
+        final isDelivered =
+            order.orderStatus.toLowerCase().contains('deliver');
+
+        final status = order.orderStatus.trim().toLowerCase();
+
+        final canLeaveReview =
+            status == 'delivered' || status == 'collected';
+
+        return InkWell(
+          onTap: () => _showOrderDetailsSheet(context, order),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: const Color(0xFFE0E0E0),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _formatStatusDate(order),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: isCancelled
+                              ? const Color(0xFFC62828)
+                              : isDelivered || status == 'collected'
+                                  ? const Color(0xFF2E7D32)
+                                  : Colors.amber.shade900,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      order.orderId,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF777777),
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(
+                  height: 18,
+                  color: Color(0xFFEEEEEE),
+                ),
+                ...order.items.map(
+                  (lineItem) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.asset(
+                            lineItem.product.imageUrl,
+                            width: 50,
+                            height: 50,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              width: 50,
+                              height: 50,
+                              color: const Color(0xFFF5F5F5),
+                              child: const Icon(
+                                Icons.fastfood,
+                                color: Colors.grey,
+                              ),
+                            ),
                           ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Header: Status + Date & Order ID
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      _formatStatusDate(order),
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: isCancelled
-                                            ? const Color(0xFFC62828)
-                                            : isDelivered
-                                            ? const Color(0xFF2E7D32)
-                                            : Colors.amber.shade900,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    order.orderId,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF777777),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const Divider(
-                                height: 18,
-                                color: Color(0xFFEEEEEE),
-                              ),
-
-                              // Full list of all items in the order
-                              ...order.items.map(
-                                (lineItem) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 10),
-                                  child: Row(
-                                    children: [
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: Image.asset(
-                                          lineItem.product.imageUrl,
-                                          width: 50,
-                                          height: 50,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, _, _) => Container(
-                                            width: 50,
-                                            height: 50,
-                                            color: const Color(0xFFF5F5F5),
-                                            child: const Icon(
-                                              Icons.fastfood,
-                                              color: Colors.grey,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              lineItem.product.name,
-                                              style: const TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w700,
-                                                color: _brandCharcoal,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              '${lineItem.selectedSize} · RM${lineItem.unitPrice.toStringAsFixed(2)}',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: Color(0xFF777777),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Text(
-                                        '× ${lineItem.quantity}',
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700,
-                                          color: _brandCharcoal,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                              Text(
+                                lineItem.product.name,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: _brandCharcoal,
                                 ),
                               ),
-
-                              // Total row
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Text(
-                                    'Order Total',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF666666),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  Text(
-                                    'RM${order.total.toStringAsFixed(2)}',
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: _brandCharcoal,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-
-                              // Dual Action Buttons
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: SizedBox(
-                                      height: 44,
-                                      child: OutlinedButton(
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: _brandCharcoal,
-                                          side: const BorderSide(
-                                            color: Color(0xFF555555),
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                          ),
-                                        ),
-                                        onPressed: () =>
-                                            _handleLeaveReview(context, order),
-                                        child: const Text(
-                                          'Leave a review',
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: SizedBox(
-                                      height: 44,
-                                      child: ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: _brandCharcoal,
-                                          foregroundColor: Colors.white,
-                                          elevation: 0,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                          ),
-                                        ),
-                                        onPressed: () =>
-                                            _handleOrderAgain(context, order),
-                                        child: const Text(
-                                          'Order Again',
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                              const SizedBox(height: 2),
+                              Text(
+                                '${lineItem.selectedSize} · RM${lineItem.unitPrice.toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF777777),
+                                ),
                               ),
                             ],
                           ),
                         ),
-                      );
-                    },
+                        Text(
+                          '× ${lineItem.quantity}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: _brandCharcoal,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Order Total',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF666666),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    Text(
+                      'RM${order.total.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: _brandCharcoal,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // Original two-button layout is preserved.
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _brandCharcoal,
+                            disabledForegroundColor: Colors.grey,
+                            side: const BorderSide(
+                              color: Color(0xFF555555),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed: canLeaveReview
+                              ? () {
+                                  _handleLeaveReview(context, order);
+                                }
+                              : null,
+                          child: const Text(
+                            'Leave a review',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _brandCharcoal,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed: () {
+                            _handleOrderAgain(context, order);
+                          },
+                          child: const Text(
+                            'Order Again',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
