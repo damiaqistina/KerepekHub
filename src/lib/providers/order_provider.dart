@@ -6,7 +6,7 @@ import '../models/order_model.dart';
 import '../models/product.dart';
 
 class OrderProvider extends ChangeNotifier {
-  final SupabaseClient _supabase = Supabase.instance.client;
+  SupabaseClient get _supabase => Supabase.instance.client;
 
   final List<OrderRecord> _orders = [];
   final List<OrderRecord> _customerOrders = [];
