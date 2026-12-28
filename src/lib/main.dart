@@ -1,12 +1,15 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/feedback_provider.dart';
 import 'providers/notification_provider.dart';
 import 'providers/order_provider.dart';
+
 import 'screens/auth/auth_screen.dart';
 import 'screens/customer/catalog_screen.dart';
 import 'screens/customer/cart/cart_screen.dart';
@@ -15,6 +18,7 @@ import 'screens/customer/feedback_screen.dart';
 import 'screens/customer/notification_screen.dart';
 import 'screens/customer/order_history_screen.dart';
 import 'screens/customer/order_tracking_screen.dart';
+
 import 'screens/owner/ai_analytics_screen.dart';
 import 'screens/owner/authentication.dart';
 import 'screens/owner/owner_home_screen.dart';
@@ -24,11 +28,14 @@ import 'screens/owner/customer_list_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   await dotenv.load(fileName: '.env');
+
   await Supabase.initialize(
     url: 'https://fgdyzsfngcezwqnjutfz.supabase.co',
     publishableKey: 'sb_publishable_zTi6NDgBXP0OGpWRWtW6Dw_hdQW2rEo',
   );
+
   runApp(
     MultiProvider(
       providers: [
@@ -63,16 +70,21 @@ class KerepekHubApp extends StatelessWidget {
         '/home': (context) => const CustomerHomeScreen(),
         '/owner-home': (context) => const OwnerHomeScreen(),
         '/owner-orders': (context) => const OrderProcessingScreen(),
-        '/notifications': (context) => const CustomerNotificationsScreen(),
+        '/notifications': (context) =>
+            const CustomerNotificationsScreen(),
         '/menu': (context) => const CatalogScreen(),
         '/order-history': (context) => const OrderHistoryScreen(),
         '/reviews': (context) => const FeedbackScreen(),
-        '/payments': (context) => const PaymentVerificationScreen(),
+        '/payments': (context) =>
+            const PaymentVerificationScreen(),
         '/ai-analytics': (context) => const AiAnalyticsScreen(),
-        '/owner-customers': (context) => const CustomerListScreen(),
+        '/owner-customers': (context) =>
+            const CustomerListScreen(),
       },
       onUnknownRoute: (settings) =>
-          MaterialPageRoute(builder: (_) => const AuthScreen()),
+          MaterialPageRoute(
+            builder: (_) => const AuthScreen(),
+          ),
     );
   }
 }
@@ -87,9 +99,27 @@ class CustomerShell extends StatefulWidget {
 class _CustomerShellState extends State<CustomerShell> {
   int _currentIndex = 0;
 
-  void _goToTab(int index) {
-    setState(() => _currentIndex = index);
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<OrderProvider>().loadCustomerOrders();
+      }
+    });
   }
+
+  void _goToTab(int index) {
+  setState(() {
+    _currentIndex = index;
+  });
+
+  // Refresh customer orders whenever Tracking or Order History is opened.
+  if (index == 2 || index == 3) {
+    context.read<OrderProvider>().loadCustomerOrders();
+  }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -97,23 +127,75 @@ class _CustomerShellState extends State<CustomerShell> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          CatalogScreen(onViewCartTap: () => _goToTab(1)),
-          CartScreen(onBackToCatalog: () => _goToTab(0)),
+          CatalogScreen(
+            onViewCartTap: () => _goToTab(1),
+          ),
+
+          CartScreen(
+            onBackToCatalog: () => _goToTab(0),
+          ),
+
           Consumer<OrderProvider>(
             builder: (context, orderProvider, child) {
-              final activeOrders = orderProvider.orders
-                  .where((order) => order.categoryTab == 'Active')
-                  .toList();
+              if (orderProvider.isLoadingCustomerOrders) {
+                return const Scaffold(
+                  body: Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                );
+              }
+
+              if (orderProvider.customerOrdersError != null) {
+                return Scaffold(
+                  appBar: AppBar(
+                    title: const Text('Order Tracking'),
+                  ),
+                  body: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            orderProvider.customerOrdersError!,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: () {
+                              context
+                                  .read<OrderProvider>()
+                                  .loadCustomerOrders();
+                            },
+                            child: const Text('Try again'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }
+
+              final activeOrders =
+                  orderProvider.getCustomerOrdersByTab('Active');
+
               if (activeOrders.isEmpty) {
                 return Scaffold(
-                  appBar: AppBar(title: const Text('Order Tracking')),
+                  appBar: AppBar(
+                    title: const Text('Order Tracking'),
+                  ),
                   body: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.location_on_outlined, size: 60),
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 60,
+                        ),
                         const SizedBox(height: 16),
-                        const Text('You have no active orders.'),
+                        const Text(
+                          'You have no active orders.',
+                        ),
                         const SizedBox(height: 12),
                         ElevatedButton(
                           onPressed: () => _goToTab(0),
@@ -124,13 +206,21 @@ class _CustomerShellState extends State<CustomerShell> {
                   ),
                 );
               }
-              return OrderTrackingScreen(order: activeOrders.first);
+
+              return OrderTrackingScreen(
+                order: activeOrders.first,
+              );
             },
           ),
-          OrderHistoryScreen(onBackToHomeTap: () => _goToTab(0)),
+
+          OrderHistoryScreen(
+            onBackToHomeTap: () => _goToTab(0),
+          ),
+
           const FeedbackScreen(),
         ],
       ),
+
       bottomNavigationBar: NavigationBar(
         backgroundColor: Colors.white,
         selectedIndex: _currentIndex,

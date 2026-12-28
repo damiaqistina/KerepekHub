@@ -1,7 +1,11 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:kerepekhub/models/order_model.dart';
 import 'package:kerepekhub/providers/cart_provider.dart';
 import 'package:kerepekhub/providers/feedback_provider.dart';
 import 'package:kerepekhub/providers/notification_provider.dart';
@@ -33,6 +37,15 @@ Widget _wrapWithProviders(Widget child, OrderProvider orderProvider) {
 }
 
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+
+    await Supabase.initialize(
+      url: 'https://example.supabase.co',
+      publishableKey: 'test-anon-key',
+    );
+  });
+
   group('Core screens smoke tests', () {
     testWidgets('pumps CheckoutScreen', (tester) async {
       final orders = OrderProvider();
@@ -54,11 +67,24 @@ void main() {
 
     testWidgets('pumps OrderTrackingScreen', (tester) async {
       final orders = OrderProvider();
-      final firstOrder = orders.orders.first;
+
+      final firstOrder = OrderRecord(
+        orderId: 'TEST-001',
+        orderDate: '28 Dec 2026, 10:00 am',
+        deliveryMethod: 'Pickup',
+        address: 'Test Address',
+        orderStatus: 'Order taken',
+        categoryTab: 'Active',
+        items: [],
+      );
+
+      orders.addOrder(firstOrder);
+
       await tester.pumpWidget(
         _wrapWithProviders(OrderTrackingScreen(order: firstOrder), orders),
       );
       await tester.pump();
+
       expect(find.byType(OrderTrackingScreen), findsOneWidget);
     });
 
