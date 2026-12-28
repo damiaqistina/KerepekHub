@@ -5,7 +5,7 @@ import 'package:kerepekhub/providers/order_provider.dart';
 
 void main() {
   group('OrderProvider methods', () {
-    test('reads orders, filters by tab, adds and updates status', () {
+    test('reads orders, filters by tab, adds and updates status', () async {
       final provider = OrderProvider();
       final initialCount = provider.orders.length;
 
@@ -26,7 +26,7 @@ void main() {
         expect(updated, isA<bool>());
       }
 
-      final missingUpdated = provider.updateOrderStatus(
+      final missingUpdated = await provider.updateOrderStatus(
         'NON_EXISTENT_ID',
         'Completed',
       );
