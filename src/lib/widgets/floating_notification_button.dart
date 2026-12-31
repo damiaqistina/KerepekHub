@@ -4,23 +4,42 @@ import '../providers/notification_provider.dart';
 import '../screens/customer/notification_screen.dart';
 import '../screens/owner/order_processing_screen.dart';
 
-class FloatingNotificationButton extends StatelessWidget {
+class FloatingNotificationButton extends StatefulWidget {
   final bool isOwner;
 
   const FloatingNotificationButton({super.key, this.isOwner = false});
 
   @override
+  State<FloatingNotificationButton> createState() =>
+      _FloatingNotificationButtonState();
+}
+
+class _FloatingNotificationButtonState
+    extends State<FloatingNotificationButton> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context
+          .read<NotificationProvider>()
+          .loadNotifications(isOwner: widget.isOwner);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final role = isOwner ? 'owner' : 'customer';
-    final unreadCount = context.watch<NotificationProvider>().unreadCountForRole(role);
+    final role = widget.isOwner ? 'owner' : 'customer';
+    final unreadCount =
+        context.watch<NotificationProvider>().unreadCountForRole(role);
 
     return FloatingActionButton(
-      heroTag: isOwner ? 'owner_notif_fab' : 'customer_notif_fab',
+      heroTag: widget.isOwner ? 'owner_notif_fab' : 'customer_notif_fab',
       backgroundColor: const Color(0xFF222222),
       foregroundColor: Colors.white,
       tooltip: 'Notifications',
       onPressed: () {
-        if (isOwner) {
+        if (widget.isOwner) {
           Navigator.push(
             context,
             MaterialPageRoute(

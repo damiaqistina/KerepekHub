@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../models/order_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../widgets/floating_notification_button.dart';
@@ -19,12 +20,13 @@ class CustomerHomeScreen extends StatelessWidget {
     Navigator.of(context).pushNamedAndRemoveUntil('/auth', (route) => false);
   }
 
-  void _openOrderTracking(BuildContext context) {
-    final activeOrders = context
-        .read<OrderProvider>()
-        .orders
-        .where((order) => order.categoryTab == 'Active')
-        .toList();
+  Future<void> _openOrderTracking(BuildContext context) async {
+    final orderProvider = context.read<OrderProvider>();
+    await orderProvider.loadCustomerOrders();
+
+    if (!context.mounted) return;
+
+    final activeOrders = orderProvider.getCustomerOrdersByTab('Active');
 
     if (activeOrders.isEmpty) {
       ScaffoldMessenger.of(context)
@@ -38,10 +40,75 @@ class CustomerHomeScreen extends StatelessWidget {
       return;
     }
 
+    if (activeOrders.length == 1) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OrderTrackingScreen(order: activeOrders.first),
+        ),
+      );
+      return;
+    }
+
+    // Multiple active orders: let the customer pick which one to track.
+    final selectedOrder = await showModalBottomSheet<OrderRecord>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Text(
+                'Select Order to Track',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF222222),
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: activeOrders.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final order = activeOrders[index];
+                  return ListTile(
+                    title: Text(
+                      order.displayOrderId,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      '${order.orderStatus} • ${order.orderDate}',
+                    ),
+                    trailing: Text(
+                      'RM${order.total.toStringAsFixed(2)}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    onTap: () => Navigator.pop(sheetContext, order),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (!context.mounted || selectedOrder == null) return;
+
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => OrderTrackingScreen(order: activeOrders.first),
+        builder: (_) => OrderTrackingScreen(order: selectedOrder),
       ),
     );
   }

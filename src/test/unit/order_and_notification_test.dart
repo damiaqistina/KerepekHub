@@ -5,7 +5,7 @@ import 'package:kerepekhub/providers/order_provider.dart';
 
 void main() {
   group('OrderProvider remaining branches', () {
-    test('covers all tab filters and status updates', () {
+    test('covers all tab filters and status updates', () async {
       final provider = OrderProvider();
 
       // Hit remaining getOrdersByTab branches
@@ -24,9 +24,9 @@ void main() {
 
       if (provider.orders.isNotEmpty) {
         final id = provider.orders.first.orderId;
-        expect(provider.updateOrderStatus(id, 'Preparing'), isTrue);
-        expect(provider.updateOrderStatus(id, 'Ready'), isTrue);
-        expect(provider.updateOrderStatus(id, 'Delivered'), isTrue);
+        expect(await provider.updateOrderStatus(id, 'Preparing'), isTrue);
+        expect(await provider.updateOrderStatus(id, 'Ready'), isTrue);
+        expect(await provider.updateOrderStatus(id, 'Delivered'), isTrue);
       }
     });
   });

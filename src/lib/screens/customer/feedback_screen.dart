@@ -58,7 +58,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         _registeredName = fullName.isNotEmpty ? fullName : user.email;
       });
     } catch (_) {
-      // Fall back to order customer name if profile lookup fails
+      // Fall back to order customer name or profile lookup in FeedbackProvider
     }
   }
 
@@ -75,17 +75,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     final fromSupabase = feedbackProvider.eligibleOrders;
     final seenIds = fromSupabase.map((e) => e.orderID).toSet();
 
-    final deliveredFromOrders = orderProvider.orders
-        .where((o) =>
-            o.orderStatus.toLowerCase().contains('deliver') ||
-            o.orderStatus.toLowerCase().contains('collected'))
+    final deliveredFromOrders = orderProvider
+        .getCustomerOrdersByTab('Completed')
         .where((o) => !feedbackProvider.isOrderReviewed(o.orderId))
         .where((o) => !seenIds.contains(o.orderId))
-        .where((o) {
-          if (_registeredName == null || _registeredName!.isEmpty) return true;
-          return o.customerName.toLowerCase() ==
-              _registeredName!.toLowerCase();
-        })
         .map(
           (o) => DeliveredOrder(
             orderID: o.orderId,

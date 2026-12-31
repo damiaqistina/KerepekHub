@@ -60,7 +60,7 @@ class FeedbackProvider extends ChangeNotifier {
           final orderRows = await _supabase
               .from('orders')
               .select(
-                'id, order_status, total_amount, order_date, '
+                'id, customer_name, order_status, total_amount, order_date, '
                 'order_items(quantity, selected_size, products(name))',
               )
               .eq('user_id', user.id)
@@ -82,10 +82,12 @@ class FeedbackProvider extends ChangeNotifier {
               return '${qty}x $name ($size)';
             }).toList();
 
+            final rawName = (row['customer_name'] ?? '').toString().trim();
+
             _orders.add(
               DeliveredOrder(
                 orderID: orderId,
-                custName: 'Customer',
+                custName: rawName.isEmpty ? 'Customer' : rawName,
                 itemsSummary: summary,
                 totalMyr: (row['total_amount'] as num?)?.toDouble() ?? 0.0,
                 date: row['order_date']?.toString() ?? '',
@@ -96,7 +98,7 @@ class FeedbackProvider extends ChangeNotifier {
         }
       }
     } catch (e) {
-      _errorMessage = 'Failed to load reviews: $e';
+      _errorMessage = 'Failed to load reviews: \$e';
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -125,12 +127,25 @@ class FeedbackProvider extends ChangeNotifier {
           ? 'Great service and delicious kerepek!'
           : comment.trim();
 
+      String resolvedName = (registeredCustomerName ?? '').trim();
+      if (!isAnonymous && resolvedName.isEmpty) {
+        final profile = await _supabase
+            .from('profiles')
+            .select('first_name, last_name')
+            .eq('id', user.id)
+            .maybeSingle();
+        resolvedName =
+            '${profile?['first_name'] ?? ''}${profile?['last_name'] ?? ''}'
+                .trim();
+      }
+
       final displayName = isAnonymous
           ? 'Anonymous'
-          : ((registeredCustomerName != null &&
-                  registeredCustomerName.trim().isNotEmpty)
-              ? registeredCustomerName.trim()
-              : order.custName);
+          : (resolvedName.isNotEmpty
+              ? resolvedName
+              : (order.custName.isNotEmpty && order.custName != 'Customer'
+                  ? order.custName
+                  : (user.email ?? 'Customer')));
 
       final inserted = await _supabase
           .from('feedback')
@@ -156,7 +171,7 @@ class FeedbackProvider extends ChangeNotifier {
 
       return true;
     } catch (e) {
-      _errorMessage = 'Unable to submit review: $e';
+      _errorMessage = 'Unable to submit review: \$e';
       return false;
     } finally {
       _isSubmitting = false;
