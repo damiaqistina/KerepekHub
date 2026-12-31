@@ -13,7 +13,7 @@ import '../../../providers/notification_provider.dart';
 import '../../../providers/order_provider.dart';
 import 'confirmation_screen.dart';
 import 'location_picker_screen.dart';
-import '../../../widgets/kerepekhub_app_bar.dart'; 
+import '../../../widgets/kerepekhub_app_bar.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -127,13 +127,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return;
       }
 
-    if (bytes.length > 5 * 1024 * 1024) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Receipt must be smaller than 5MB.'),
-        ),
-      );
-      return;  
-    }
+      if (bytes.length > 5 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Receipt must be smaller than 5MB.'),
+          ),
+        );
+        return;
+      }
 
       setState(() {
         _paymentReceipt = receipt;
@@ -143,7 +144,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to select payment receipt: $error'),
+        SnackBar(
+          content: Text('Unable to select payment receipt: $error'),
         ),
       );
     }
@@ -262,6 +264,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     try {
       final supabase = Supabase.instance.client;
+      final currentUser = supabase.auth.currentUser;
 
       String? receiptPath;
 
@@ -284,6 +287,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 : null,
             'order_status': 'Order taken',
             'total_amount': orderTotal,
+            'customer_name': customerName,
 
             // Payment information
             'payment_method': paymentMethod,
@@ -311,6 +315,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             }).toList(),
           );
 
+      // Update stock count for each purchased product.
+      for (final item in orderItems) {
+        final currentProduct = await supabase
+            .from('products')
+            .select('stock_count')
+            .eq('id', item.product.id)
+            .single();
+
+        final currentStock =
+            (currentProduct['stock_count'] as num?)?.toInt() ?? 0;
+        final newStock = (currentStock - item.quantity).clamp(0, currentStock);
+
+        await supabase
+            .from('products')
+            .update({'stock_count': newStock})
+            .eq('id', item.product.id);
+      }
+
       // Create the local order record used by the app's existing UI.
       final orderRecord = OrderRecord(
         orderId: dbOrderId,
@@ -326,6 +348,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         orderStatus: 'Order taken',
         isPaymentVerified: false,
         categoryTab: 'Active',
+        totalAmount: orderTotal,
         items: orderItems.map<OrderLineItem>((item) {
           return OrderLineItem(
             product: item.product,
@@ -340,8 +363,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       context.read<OrderProvider>().addOrder(orderRecord);
 
-      // Owner notification
-      context.read<NotificationProvider>().addNotification(
+      final notificationProvider = context.read<NotificationProvider>();
+
+      // Owner notification (persisted to Supabase)
+      await notificationProvider.addNotification(
         title: 'New Order Received',
         message:
             '$displayOrderId placed by $customerName '
@@ -350,18 +375,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         orderId: dbOrderId,
       );
 
-      // Customer notification
-      context.read<NotificationProvider>().addNotification(
+      // Customer notification (persisted to Supabase)
+      await notificationProvider.addNotification(
         title: 'Order Placed',
         message: isQRPayment
             ? 'Your order $displayOrderId has been submitted and is awaiting verification.'
-            : 'Your order $displayOrderId has been submitted. Please pay during collection.',
-
+            : isDelivery
+                ? 'Your order $displayOrderId has been submitted. Please pay upon delivery.'
+                : 'Your order $displayOrderId has been submitted. Please pay during collection.',
         targetRole: 'customer',
+        targetUserId: currentUser?.id,
         orderId: dbOrderId,
       );
 
       cart.clearCart();
+
+      if (!mounted) return;
 
       Navigator.pushReplacement(
         context,
@@ -436,45 +465,44 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
         const SizedBox(height: 12),
 
-        // Self collection (Cash or QR)
-        if (_deliveryMethod == 'Self-collection')
-          RadioGroup<String>(
-            groupValue: _paymentMethod,
-            onChanged: (value) {
-              if (value == null || _isPlacingOrder) return;
+        // Payment method selection (Cash or QR for both Self-collection and Delivery)
+        RadioGroup<String>(
+          groupValue: _paymentMethod,
+          onChanged: (value) {
+            if (value == null || _isPlacingOrder) return;
 
-              setState(() {
-                _paymentMethod = value;
+            setState(() {
+              _paymentMethod = value;
 
-                if (value == 'Cash') {
-                  _paymentReceipt = null;
-                  _receiptBytes = null;
-                }
-              });
-            },
-            child: const Column(
-              children: [
-                RadioListTile<String>(
-                  title: Text('Cash'),
-                  subtitle: Text('Pay during collection'),
-                  value: 'Cash',
+              if (value == 'Cash') {
+                _paymentReceipt = null;
+                _receiptBytes = null;
+              }
+            });
+          },
+          child: Column(
+            children: [
+              RadioListTile<String>(
+                title: const Text('Cash'),
+                subtitle: Text(
+                  _deliveryMethod == 'Delivery'
+                      ? 'Pay upon delivery'
+                      : 'Pay during collection',
                 ),
-                RadioListTile<String>(
-                  title: Text('QR Payment'),
-                  subtitle: Text('Pay before collection'),
-                  value: 'QR Payment',
+                value: 'Cash',
+              ),
+              RadioListTile<String>(
+                title: const Text('QR Payment'),
+                subtitle: Text(
+                  _deliveryMethod == 'Delivery'
+                      ? 'Pay before delivery'
+                      : 'Pay before collection',
                 ),
-              ],
-            ),
+                value: 'QR Payment',
+              ),
+            ],
           ),
-
-        // Doorstep delivery (QR only)
-        if (_deliveryMethod == 'Delivery')
-          const ListTile(
-            leading: Icon(Icons.qr_code),
-            title: Text('QR Payment'),
-            subtitle: Text('Required for doorstep delivery'),
-          ),
+        ),
 
         // QR payment section
         if (_isQRPayment) ...[
@@ -610,7 +638,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Please ensure that you bring enough cash of your total purchase RM ${total.toStringAsFixed(2)} when collecting your order.',
+                    _deliveryMethod == 'Delivery'
+                        ? 'Please ensure that you bring enough cash of your total purchase RM ${total.toStringAsFixed(2)} upon delivery.'
+                        : 'Please ensure that you bring enough cash of your total purchase RM ${total.toStringAsFixed(2)} when collecting your order.',
                     style: const TextStyle(fontSize: 13),
                   ),
                 ),
@@ -773,10 +803,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 style: TextStyle(fontWeight: FontWeight.bold),
                               ),
 
-                              SizedBox(height: 6),
-                              Text(_collectionAddress),
-                              SizedBox(height: 4),
-                              Text(
+                              const SizedBox(height: 6),
+                              const Text(_collectionAddress),
+                              const SizedBox(height: 4),
+                              const Text(
                                 'Open today: 9:00 AM - 6:00 PM',
                                 style: TextStyle(fontSize: 12),
                               ),

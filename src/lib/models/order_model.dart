@@ -19,6 +19,7 @@ class OrderLineItem {
 
 class OrderRecord {
   final String orderId;
+  final String? userId;
   final String customerName;
   final String phoneNumber;
   final String orderDate;
@@ -32,9 +33,11 @@ class OrderRecord {
   final double? longitude;
   final String categoryTab;
   final List<OrderLineItem> items;
+  final double? totalAmount;
 
   const OrderRecord({
     required this.orderId,
+    this.userId,
     this.customerName = 'Customer',
     this.phoneNumber = '',
     required this.orderDate,
@@ -48,7 +51,21 @@ class OrderRecord {
     this.longitude,
     required this.categoryTab,
     required this.items,
+    this.totalAmount,
   });
 
-  double get total => items.fold(0.0, (sum, item) => sum + item.subtotal);
+  double get subtotal => items.fold(0.0, (sum, item) => sum + item.subtotal);
+
+  double get deliveryFee =>
+      deliveryMethod.toLowerCase().contains('delivery') ? 4.00 : 0.0;
+
+  double get total => totalAmount ?? (subtotal + deliveryFee);
+
+  String get displayOrderId {
+    final clean = orderId.trim();
+    if (clean.length >= 8) {
+      return 'ORD-${clean.substring(0, 8).toUpperCase()}';
+    }
+    return 'ORD-${clean.toUpperCase()}';
+  }
 }
