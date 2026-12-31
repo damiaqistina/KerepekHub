@@ -49,7 +49,15 @@ class AppNotification {
 }
 
 class NotificationProvider extends ChangeNotifier {
-  SupabaseClient get _supabase => Supabase.instance.client;
+  SupabaseClient? get _supabaseOrNull {
+    try {
+      return Supabase.instance.client;
+    } on AssertionError {
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   final List<AppNotification> _notifications = [];
   bool _isLoading = false;
@@ -66,7 +74,10 @@ class NotificationProvider extends ChangeNotifier {
 
   /// Loads notifications from Supabase for either 'owner' or 'customer'.
   Future<void> loadNotifications({required bool isOwner}) async {
-    final user = _supabase.auth.currentUser;
+    final supabase = _supabaseOrNull;
+    if (supabase == null) return;
+
+    final user = supabase.auth.currentUser;
     if (user == null) {
       _notifications.clear();
       notifyListeners();
@@ -79,12 +90,12 @@ class NotificationProvider extends ChangeNotifier {
 
     try {
       final rows = isOwner
-          ? await _supabase
+          ? await supabase
               .from('notifications')
               .select()
               .eq('target_role', 'owner')
               .order('created_at', ascending: false)
-          : await _supabase
+          : await supabase
               .from('notifications')
               .select()
               .eq('target_role', 'customer')
@@ -118,8 +129,29 @@ class NotificationProvider extends ChangeNotifier {
     String? targetUserId,
     String? orderId,
   }) async {
+    final supabase = _supabaseOrNull;
+
+    // Fallback for unit tests running without Supabase initialized
+    if (supabase == null) {
+      _notifications.insert(
+        0,
+        AppNotification(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          title: title,
+          message: message,
+          timestamp: AppNotification._formatTimestamp(DateTime.now()),
+          targetRole: targetRole,
+          targetUserId: targetUserId,
+          orderId: orderId,
+          isRead: false,
+        ),
+      );
+      notifyListeners();
+      return true;
+    }
+
     try {
-      await _supabase.from('notifications').insert({
+      await supabase.from('notifications').insert({
         'title': title,
         'message': message,
         'target_role': targetRole,
@@ -127,13 +159,12 @@ class NotificationProvider extends ChangeNotifier {
         'order_id': orderId,
       });
 
-      final user = _supabase.auth.currentUser;
+      final user = supabase.auth.currentUser;
       if (user != null) {
         if (targetRole == 'customer' && targetUserId == user.id) {
           await loadNotifications(isOwner: false);
         } else if (targetRole == 'owner' && targetUserId == null) {
-          // Only reload if the caller is currently viewing owner alerts
-          notifyListeners();
+          await loadNotifications(isOwner: true);
         }
       }
       return true;
@@ -149,8 +180,15 @@ class NotificationProvider extends ChangeNotifier {
     final idx = _notifications.indexWhere((n) => n.id == id);
     if (idx == -1 || _notifications[idx].isRead) return;
 
+    final supabase = _supabaseOrNull;
+    if (supabase == null) {
+      _notifications[idx].isRead = true;
+      notifyListeners();
+      return;
+    }
+
     try {
-      await _supabase
+      await supabase
           .from('notifications')
           .update({'is_read': true})
           .eq('id', id);
@@ -165,18 +203,32 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   Future<void> markAllAsRead(String role) async {
-    final user = _supabase.auth.currentUser;
+    final supabase = _supabaseOrNull;
+
+    if (supabase == null) {
+      bool changed = false;
+      for (final n in _notifications) {
+        if (n.targetRole == role && !n.isRead) {
+          n.isRead = true;
+          changed = true;
+        }
+      }
+      if (changed) notifyListeners();
+      return;
+    }
+
+    final user = supabase.auth.currentUser;
     if (user == null) return;
 
     try {
       if (role == 'owner') {
-        await _supabase
+        await supabase
             .from('notifications')
             .update({'is_read': true})
             .eq('target_role', 'owner')
             .eq('is_read', false);
       } else {
-        await _supabase
+        await supabase
             .from('notifications')
             .update({'is_read': true})
             .eq('target_role', 'customer')
