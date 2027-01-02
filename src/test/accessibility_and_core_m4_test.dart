@@ -3,7 +3,6 @@ import 'package:kerepekhub/models/feedback_model.dart';
 import 'package:kerepekhub/models/order_model.dart';
 import 'package:kerepekhub/models/product.dart';
 import 'package:kerepekhub/providers/cart_provider.dart';
-import 'package:kerepekhub/providers/feedback_provider.dart';
 import 'package:kerepekhub/providers/notification_provider.dart';
 import 'package:kerepekhub/providers/order_provider.dart';
 
