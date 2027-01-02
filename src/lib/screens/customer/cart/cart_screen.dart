@@ -128,7 +128,7 @@ class CartScreen extends StatelessWidget {
                                     Row(
                                       children: [
                                         Container(
-                                          height: 28,
+                                          height: 48,
                                           decoration: BoxDecoration(
                                             border: Border.all(
                                               color: borderGrey,
@@ -142,8 +142,8 @@ class CartScreen extends StatelessWidget {
                                                 padding: EdgeInsets.zero,
                                                 constraints:
                                                     const BoxConstraints(
-                                                  minWidth: 28,
-                                                  minHeight: 28,
+                                                  minWidth: 48,
+                                                  minHeight: 48,
                                                 ),
                                                 icon: const Icon(
                                                   Icons.remove,
@@ -167,8 +167,8 @@ class CartScreen extends StatelessWidget {
                                                 padding: EdgeInsets.zero,
                                                 constraints:
                                                     const BoxConstraints(
-                                                  minWidth: 28,
-                                                  minHeight: 28,
+                                                  minWidth: 48,
+                                                  minHeight: 48,
                                                 ),
                                                 icon: const Icon(
                                                   Icons.add,

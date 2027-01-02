@@ -496,7 +496,7 @@ class _ProductCard extends StatelessWidget {
             const Spacer(),
             SizedBox(
               width: double.infinity,
-              height: 38,
+              height: 48,
               child: isOutOfStock
                   ? OutlinedButton(
                       onPressed: null,

@@ -352,7 +352,7 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
                         });
                       },
                       child: Container(
-                        constraints: const BoxConstraints(minHeight: 40),
+                        constraints: const BoxConstraints(minHeight: 48),
                         alignment: Alignment.center,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
