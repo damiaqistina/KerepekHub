@@ -350,7 +350,7 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
           const SizedBox(height: 36),
           SizedBox(
-            height: 46,
+            height: 48,
             child: FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: _brandYellow,
@@ -471,7 +471,7 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
           const SizedBox(height: 28),
           SizedBox(
-            height: 46,
+            height: 48,
             child: FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: _brandYellow,

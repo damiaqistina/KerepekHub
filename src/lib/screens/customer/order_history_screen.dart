@@ -315,7 +315,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: SizedBox(
-                      height: 44,
+                      height: 48,
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
                           backgroundColor: isSelected
@@ -575,7 +575,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                   children: [
                     Expanded(
                       child: SizedBox(
-                        height: 44,
+                        height: 48,
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: _brandCharcoal,
@@ -605,7 +605,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: SizedBox(
-                        height: 44,
+                        height: 48,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _brandCharcoal,
